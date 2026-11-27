@@ -1,6 +1,6 @@
 # @cmdrvl/web
 
-**Deterministic Rust verification in any browser tab. Zero server, zero file uploads, exact parity with the CLI.**
+**Deterministic Rust verification in any browser tab. Zero server, zero file uploads, shared Rust core with the CLI.**
 
 `@cmdrvl/web` brings [CMD+RVL](https://github.com/cmdrvl)'s Rust verification engines (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) directly into static websites, interactive research, internal tools, and **Claude Artifacts** via serial `wasm32-unknown-unknown` WebAssembly.
 
@@ -8,7 +8,7 @@
 
 ## What You Can Build With Web Mode
 
-- **Claude Artifacts and user-built AI apps backed by approved verification:** Let analysts or LLMs generate custom React views, deal trackers, or Claude Artifacts for every task while routing every quote check, numeric scale check, hash, and redline through one audited, zero-network Rust binary instead of LLM-written validation logic.
+- **Claude Artifacts and user-built AI apps backed by approved verification:** Let analysts or LLMs generate custom React views, deal trackers, or Claude Artifacts for every task while routing every quote check, numeric scale check, hash, and redline through one auditable, `#![forbid(unsafe_code)]`, zero-network Rust binary instead of LLM-written validation logic.
 - **Self-verifying research, SEC notes, and memos:** Publish a static webpage with an embedded evidence bundle. Readers click Verify (or drag-and-drop their own copy of the source filing) to prove every quote and number matches the source byte for byte, even with Wi-Fi turned off.
 - **Confidential document redlining with zero server uploads:** Drop two private contracts, loan amendments, or filing drafts into a browser tab and immediately separate real numeric and clause changes from CSS/reformatting noise without sending a single byte to an API or LLM.
 - **Zero-IT-friction internal tools that run anywhere:** Host as plain static files on GitHub Pages, S3, Cloudflare Pages, Vercel, or localhost. Runs on locked-down corporate laptops, Desktop Safari, and iPhone Safari with no backend, no install, and no special server headers.
@@ -23,7 +23,7 @@ Most browser verification tools either upload files to a backend API or reimplem
 | Capability | What it gives you |
 |---|---|
 | **Zero-upload privacy** | Sensitive filings, contracts, and exports stay in browser memory. Turn off Wi-Fi and verification still passes. |
-| **Bit-for-bit parity with the Rust CLI** | Compiles `#![forbid(unsafe_code)]` [`verify-engine`](https://github.com/cmdrvl/verify) and [`redline`](https://github.com/cmdrvl/redline) (`default-features = false`) directly. One codebase, one `verify.report.v1` / `redline.report.v1` JSON schema, zero filesystem/clock/network dependencies. |
+| **Shared Rust core with the CLI** | Compiles `#![forbid(unsafe_code)]` [`verify-engine`](https://github.com/cmdrvl/verify) and [`redline`](https://github.com/cmdrvl/redline) (`default-features = false`) directly. One codebase, one `verify.report.v1` / `redline.report.v1` JSON schema, zero filesystem/clock/network dependencies. (Note: `lock.v0` verification is optional in the browser API for ad-hoc drag-and-drop checks, whereas CLI `verify ground` requires `--lock`.) |
 | **Zero-header deployment anywhere** | Serial `wasm32-unknown-unknown` with no threads or `SharedArrayBuffer`. Requires no COOP/COEP headers; runs on GitHub Pages, Cloudflare Pages, Vercel, S3, Desktop Safari, and iPhone Safari. |
 | **Reader-verified publishing** | Embed an evidence bundle alongside an article or report so readers verify every quote span, numeric scale, and `lock.v0` hash locally, or drop their own copy of the source document to prove nothing was altered. |
 | **Approved-kernel pattern for AI-generated UIs** | Audit the verification engine once and let users or LLMs generate disposable UIs on top of it. |
@@ -106,7 +106,7 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 
 | Function | Signature | What it returns |
 |---|---|---|
-| `verify_ground_json` | `(claimsJsonl, sourceName, sourcePath, sourceBytes, lockJson?)` | Standard `verify.report.v1` JSON checking verbatim quote spans, numeric values/scales/units, and optional `lock.v0` SHA-256/BLAKE3 hashes against raw document bytes. |
+| `verify_ground_json` | `(claimsJsonl, sourceName, sourcePath, sourceBytes, lockJson?)` | Standard `verify.report.v1` JSON checking quote spans, numeric values and scales, and optional `lock.v0` SHA-256/BLAKE3 hashes against raw document bytes. |
 | `verify_ground_multi_json` | `(claimsJsonl, sourcesJson, lockJson?)` | Same `verify.report.v1` check across multiple named sources (`{ name, path, text \| bytes_base64 }[]`) in a single JS-to-WASM call. |
 | `redline_compare` | `(oldBytes, newBytes, mode, explicit)` | Standard `redline.report.v1` JSON diffing raw text or HTML (`auto` \| `raw` \| `whitespace` \| `html-text`), reporting exact original `[start, end)` byte spans and separating `numeric_changed`, `clause_added`, `clause_removed`, `text_modified`, and `formatting_only`. Set `explicit = false` for redacted zero-retention output. |
 | `sha256_hex` | `(bytes)` | Lowercase hex SHA-256 digest of raw `Uint8Array` bytes. |
