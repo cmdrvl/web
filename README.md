@@ -1,8 +1,8 @@
 # @cmdrvl/web
 
-**Deterministic Rust verification in any browser tab. Zero server, zero file uploads, zero JavaScript reimplementation drift.**
+**Deterministic Rust verification in any browser tab. Zero server, zero file uploads, exact parity with the CLI.**
 
-`@cmdrvl/web` compiles the core `#![forbid(unsafe_code)]` Rust verification engines from [CMD+RVL](https://github.com/cmdrvl) (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) to serial `wasm32-unknown-unknown` so static websites, interactive financial research, internal tools, and **Claude Artifacts** can verify documents and diffs completely client-side.
+`@cmdrvl/web` brings [CMD+RVL](https://github.com/cmdrvl)'s Rust verification engines (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) directly into static websites, interactive research, internal tools, and **Claude Artifacts** via serial `wasm32-unknown-unknown` WebAssembly.
 
 ---
 
