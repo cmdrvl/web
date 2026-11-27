@@ -12,6 +12,7 @@
 - **Self-verifying research, SEC notes, and memos:** Publish a static webpage with an embedded evidence bundle. Readers click Verify (or drag-and-drop their own copy of the source filing) to prove every quote and number matches the source byte for byte, even with Wi-Fi turned off.
 - **Confidential document redlining with zero server uploads:** Drop two private contracts, loan amendments, or filing drafts into a browser tab and immediately separate real numeric and clause changes from CSS/reformatting noise without sending a single byte to an API or LLM.
 - **Zero-IT-friction internal tools that run anywhere:** Host as plain static files on GitHub Pages, S3, Cloudflare Pages, Vercel, or localhost. Runs on locked-down corporate laptops, Desktop Safari, and iPhone Safari with no backend, no install, and no special server headers.
+- **Crowdsource your company brain without centralizing files *(roadmap)*:** As `fingerprint`, `canon`, `profile`, and `assess` finish wiring into `@cmdrvl/web`, browser tools will also be able to capture structural document templates, canonical key mappings, and business-rule outputs via explicit, opt-in metadata sidecars while raw files never leave the user's tab.
 
 ---
 
