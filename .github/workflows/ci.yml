@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  native-and-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Format & Clippy
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Run native unit tests
+        run: cargo test
+
+      - name: Check wasm32-unknown-unknown build
+        run: cargo check --target wasm32-unknown-unknown --features wasm
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Build browser & Node WASM packages
+        run: |
+          wasm-pack build --target web --release --out-dir pkg -- --features wasm
+          wasm-pack build --target nodejs --release --out-dir pkg-node -- --features wasm
+          ls -lh pkg/cmdrvl_web_bg.wasm
+          gzip -c pkg/cmdrvl_web_bg.wasm | wc -c | awk '{printf "Gzipped WASM size: %.1f KB\n", $1/1024}'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run built-artifact WASM parity tests
+        run: node tests/wasm_parity.mjs
+
+      - name: Upload compiled web WASM bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmdrvl-web-wasm-pkg
+          path: pkg/

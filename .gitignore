@@ -1,0 +1,6 @@
+/target
+/pkg
+/pkg-node
+/node_modules
+Cargo.lock
+.DS_Store
