@@ -9,7 +9,7 @@
 ## What You Can Build With Web Mode
 
 - **Claude Artifacts and user-built AI apps backed by approved verification:** Let analysts or LLMs generate custom React views, deal trackers, or Claude Artifacts for every task while routing every quote check, numeric scale check, hash, and redline through one auditable, `#![forbid(unsafe_code)]`, zero-network Rust binary instead of LLM-written validation logic.
-- **Self-verifying research, SEC notes, and memos:** Publish a static webpage with an embedded evidence bundle. Readers click Verify (or drag-and-drop their own copy of the source filing) to prove every quote and number matches the source byte for byte, even with Wi-Fi turned off.
+- **Self-verifying research, SEC notes, and memos:** Pair a static webpage or embedded evidence bundle with `@cmdrvl/web`'s verification functions so readers can check cited quotes, numeric scales, and `lock.v0` source hashes locally in their browser—even with Wi-Fi turned off.
 - **Confidential document redlining with zero server uploads:** Drop two private contracts, loan amendments, or filing drafts into a browser tab and immediately separate real numeric and clause changes from CSS/reformatting noise without sending a single byte to an API or LLM.
 - **Zero-IT-friction internal tools that run anywhere:** Host as plain static files on GitHub Pages, S3, Cloudflare Pages, Vercel, or localhost. Runs on locked-down corporate laptops, Desktop Safari, and iPhone Safari with no backend, no install, and no special server headers.
 - **Crowdsource your company brain without centralizing files *(roadmap)*:** As `fingerprint`, `canon`, `profile`, and `assess` finish wiring into `@cmdrvl/web`, browser tools will also be able to capture structural document templates, canonical key mappings, and business-rule outputs via explicit, opt-in metadata sidecars while raw files never leave the user's tab.
@@ -168,6 +168,7 @@ See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md)
 ## Honest Limitations
 
 - **Single-threaded in browser memory:** Serial WASM avoids COOP/COEP deployment friction, but very large files (100 MB+ datasets or multi-gigabyte directories) belong on the native [CMD+RVL CLI](https://github.com/cmdrvl).
+- **Known `verify ground` matching limitation:** The currently pinned `verify-engine` revision matches quotes without word/number boundaries, accepts any matching number in the quote span, and does not yet compare `unit` (tracked as P0 in `cmdrvl/verify` `bd-w2p` and `cmdrvl/web` `bd-cp0`).
 - **No filesystem or network access by design:** Callers pass `Uint8Array` bytes from `<input type="file">`, drag-and-drop, or embedded JSON; the WASM module never makes network requests or reads disk paths.
 - **Pre-npm distribution:** Until the tagged npm and inline-WASM release workflow lands, build locally with `wasm-pack` or grab the `pkg/` artifact from GitHub Actions CI.
 
