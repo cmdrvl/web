@@ -58,10 +58,7 @@ pub fn verify_ground_single(
     let lock_results = match lock_json {
         Some(lock_str) if !lock_str.trim().is_empty() => {
             let locks = vec![("lock.json".to_owned(), lock_str.as_bytes().to_vec())];
-            Some(
-                grounding::verify_locks(&locks, &docs)
-                    .map_err(|e| format!("verify_locks: {e}"))?,
-            )
+            Some(grounding::verify_locks(&locks, &docs).map_err(|e| format!("verify_locks: {e}"))?)
         }
         _ => None,
     };
@@ -100,10 +97,7 @@ pub fn verify_ground_multi(
     let lock_results = match lock_json {
         Some(lock_str) if !lock_str.trim().is_empty() => {
             let locks = vec![("lock.json".to_owned(), lock_str.as_bytes().to_vec())];
-            Some(
-                grounding::verify_locks(&locks, &docs)
-                    .map_err(|e| format!("verify_locks: {e}"))?,
-            )
+            Some(grounding::verify_locks(&locks, &docs).map_err(|e| format!("verify_locks: {e}"))?)
         }
         _ => None,
     };
@@ -225,7 +219,8 @@ mod tests {
 
     #[test]
     fn grounds_exact_quote_and_numeric_claim() {
-        let doc = b"As of September 30, 2026, cash totaled $41.2 million and the notes were in default.";
+        let doc =
+            b"As of September 30, 2026, cash totaled $41.2 million and the notes were in default.";
         let claims = r#"{"claim_id":"c1","source":"q3","quote":"cash totaled $41.2 million","value":41.2,"scale":"millions","unit":"USD"}
 {"claim_id":"c2","source":"q3","quote":"the notes were in default"}"#;
         let out = verify_ground_single(claims, "q3", "q3.txt", doc, None).expect("grounding ok");
