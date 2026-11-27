@@ -6,6 +6,15 @@
 
 ---
 
+## What You Can Build With Web Mode
+
+- **Claude Artifacts and user-built AI apps backed by approved verification:** Let analysts or LLMs generate custom React views, deal trackers, or Claude Artifacts for every task while routing every quote check, numeric scale check, hash, and redline through one audited, zero-network Rust binary instead of LLM-written validation logic.
+- **Self-verifying research, SEC notes, and memos:** Publish a static webpage with an embedded evidence bundle. Readers click Verify (or drag-and-drop their own copy of the source filing) to prove every quote and number matches the source byte for byte, even with Wi-Fi turned off.
+- **Confidential document redlining with zero server uploads:** Drop two private contracts, loan amendments, or filing drafts into a browser tab and immediately separate real numeric and clause changes from CSS/reformatting noise without sending a single byte to an API or LLM.
+- **Zero-IT-friction internal tools that run anywhere:** Host as plain static files on GitHub Pages, S3, Cloudflare Pages, Vercel, or localhost. Runs on locked-down corporate laptops, Desktop Safari, and iPhone Safari with no backend, no install, and no special server headers.
+
+---
+
 ## Why Run CMD+RVL in the Browser?
 
 Most browser verification tools either upload files to a backend API or reimplement fragile checking logic in JavaScript. `@cmdrvl/web` avoids both:
@@ -13,10 +22,10 @@ Most browser verification tools either upload files to a backend API or reimplem
 | Capability | What it gives you |
 |---|---|
 | **Zero-upload privacy** | Sensitive filings, contracts, and exports stay in browser memory. Turn off Wi-Fi and verification still passes. |
-| **Bit-for-bit parity with the Rust CLI** | Compiles [`verify-engine`](https://github.com/cmdrvl/verify) and [`redline`](https://github.com/cmdrvl/redline) (`default-features = false`) directly. One codebase, one `verify.report.v1` / `redline.report.v1` JSON schema, zero filesystem/clock/network dependencies. |
+| **Bit-for-bit parity with the Rust CLI** | Compiles `#![forbid(unsafe_code)]` [`verify-engine`](https://github.com/cmdrvl/verify) and [`redline`](https://github.com/cmdrvl/redline) (`default-features = false`) directly. One codebase, one `verify.report.v1` / `redline.report.v1` JSON schema, zero filesystem/clock/network dependencies. |
 | **Zero-header deployment anywhere** | Serial `wasm32-unknown-unknown` with no threads or `SharedArrayBuffer`. Requires no COOP/COEP headers; runs on GitHub Pages, Cloudflare Pages, Vercel, S3, Desktop Safari, and iPhone Safari. |
 | **Reader-verified publishing** | Embed an evidence bundle alongside an article or report so readers verify every quote span, numeric scale, and `lock.v0` hash locally, or drop their own copy of the source document to prove nothing was altered. |
-| **Approved-kernel pattern for AI-generated UIs** | Let analysts or LLMs build disposable HTML/React views or Claude Artifacts for each task while routing all hashing, grounding, and diffing through one audited, zero-network Rust WASM binary. |
+| **Approved-kernel pattern for AI-generated UIs** | Audit the verification engine once and let users or LLMs generate disposable UIs on top of it. |
 
 ---
 
