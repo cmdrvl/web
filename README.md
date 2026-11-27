@@ -1,30 +1,39 @@
 # @cmdrvl/web
 
-Browser WebAssembly bindings for **CMD+RVL** deterministic document verification (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) — designed for static websites, interactive financial research posts, and **Claude Artifacts**.
+**Deterministic Rust verification in any browser tab. Zero server, zero file uploads, zero JavaScript reimplementation drift.**
 
-- **Zero server / zero upload:** Every quote span, numeric scale check, `lock.v0` hash check, and prose/HTML `redline` diff executes locally in the reader's browser tab.
-- **Same Rust code as the CLI:** Wraps [`cmdrvl/verify`](https://github.com/cmdrvl/verify) (`verify-engine`) and [`cmdrvl/redline`](https://github.com/cmdrvl/redline) (`default-features = false`) directly — zero filesystem, clock, or network dependencies.
-- **Serial `wasm32-unknown-unknown`:** No `SharedArrayBuffer` or COOP/COEP headers required; works on Cloudflare Pages, Vercel, GitHub Pages, Desktop Safari, and iPhone Safari.
+`@cmdrvl/web` compiles the core `#![forbid(unsafe_code)]` Rust verification engines from [CMD+RVL](https://github.com/cmdrvl) (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) to serial `wasm32-unknown-unknown` so static websites, interactive financial research, internal tools, and **Claude Artifacts** can verify documents and diffs completely client-side.
 
-## Exported Functions
+---
 
-| Function | Purpose |
+## Why Run CMD+RVL in the Browser?
+
+Most browser verification tools either upload files to a backend API or reimplement fragile checking logic in JavaScript. `@cmdrvl/web` avoids both:
+
+| Capability | What it gives you |
 |---|---|
-| `verify_ground_json(claimsJsonl, sourceName, sourcePath, sourceBytes, lockJson?)` | Verify quotes, byte spans, numeric scales/units, and optional `lock.v0` SHA-256/BLAKE3 hashes against raw document bytes. Returns standard `verify.report.v1` JSON. |
-| `verify_ground_multi_json(claimsJsonl, sourcesJson, lockJson?)` | Ground claims across multiple documents in a single coarse JS→WASM call. |
-| `redline_compare(oldBytes, newBytes, mode, explicit)` | Deterministic diff (`auto` \| `raw` \| `whitespace` \| `html-text`) reporting exact original byte spans and semantic vs. formatting hunks (`redline.report.v1`). |
-| `sha256_hex(bytes)` / `blake3_hex(bytes)` | Fast client-side hashing for drag-and-drop independent source checks. |
-| `engine_info()` | Runtime introspection JSON. |
+| **Zero-upload privacy** | Sensitive filings, contracts, and exports stay in browser memory. Turn off Wi-Fi and verification still passes. |
+| **Bit-for-bit parity with the Rust CLI** | Compiles [`verify-engine`](https://github.com/cmdrvl/verify) and [`redline`](https://github.com/cmdrvl/redline) (`default-features = false`) directly. One codebase, one `verify.report.v1` / `redline.report.v1` JSON schema, zero filesystem/clock/network dependencies. |
+| **Zero-header deployment anywhere** | Serial `wasm32-unknown-unknown` with no threads or `SharedArrayBuffer`. Requires no COOP/COEP headers; runs on GitHub Pages, Cloudflare Pages, Vercel, S3, Desktop Safari, and iPhone Safari. |
+| **Reader-verified publishing** | Embed an evidence bundle alongside an article or report so readers verify every quote span, numeric scale, and `lock.v0` hash locally, or drop their own copy of the source document to prove nothing was altered. |
+| **Approved-kernel pattern for AI-generated UIs** | Let analysts or LLMs build disposable HTML/React views or Claude Artifacts for each task while routing all hashing, grounding, and diffing through one audited, zero-network Rust WASM binary. |
 
-## Build Locally
+---
 
-```bash
-rustup target add wasm32-unknown-unknown
-cargo test
-wasm-pack build --target web --release --out-dir pkg -- --features wasm
-```
+## Web (WASM) vs. CLI: Which Should You Use?
 
-## Browser Quickstart
+Both run the same Rust engines. Choose based on where your files live and who is driving the workflow:
+
+| Need | Use `@cmdrvl/web` (Browser WASM) | Use [CMD+RVL CLI](https://github.com/cmdrvl) |
+|---|---|---|
+| Interactive web apps, static docs, Claude Artifacts, zero-install review | **Best fit** | Requires local binary install |
+| Drag-and-drop verification for non-technical users on locked-down machines | **Best fit** | Requires terminal access |
+| Multi-file pipelines, 100 MB+ datasets, CI gates, offline `pack` sealing | Serial single-tab memory limits | **Best fit** (`brew install cmdrvl/tap/...`) |
+| AI coding agents working over local repos (`veil`, `airlock`, `twinning`) | Browser sandbox has no local FS/sockets | **Best fit** |
+
+---
+
+## Quick Example
 
 ```js
 import init, {
@@ -35,27 +44,124 @@ import init, {
 
 await init();
 
+// 1. Verify verbatim quotes, numeric scales, and lock.v0 byte integrity
 const docBytes = new TextEncoder().encode(
-  "As of September 30, 2026, cash totaled $41.2 million."
+  "As of September 30, 2026, cash totaled $41.2 million and the notes were in default."
 );
-const claims = JSON.stringify({
-  claim_id: "cash_sep30",
-  source: "q3",
-  quote: "cash totaled $41.2 million",
-  value: 41.2,
-  scale: "millions",
-  unit: "USD",
+const lockJson = JSON.stringify({
+  version: "lock.v0",
+  members: [{ path: "q3.txt", bytes_hash: `sha256:${sha256_hex(docBytes)}` }],
 });
+const claims = [
+  {
+    claim_id: "cash_sep30",
+    source: "q3",
+    quote: "cash totaled $41.2 million",
+    value: 41.2,
+    scale: "millions",
+    unit: "USD",
+  },
+  {
+    claim_id: "default_status",
+    source: "q3",
+    quote: "the notes were in default",
+  },
+]
+  .map((c) => JSON.stringify(c))
+  .join("\n");
 
 const report = JSON.parse(
-  verify_ground_json(claims, "q3", "q3.txt", docBytes, null)
+  verify_ground_json(claims, "q3", "q3.txt", docBytes, lockJson)
 );
 console.log(report.outcome); // "PASS"
+// Changing even 1 byte in docBytes throws a deterministic lock drift error.
+
+// 2. Semantic prose/HTML redline with exact original [start, end) byte spans
+const oldBytes = new TextEncoder().encode(
+  "Order for 1,152 servers totaling $533.9 million."
+);
+const newBytes = new TextEncoder().encode(
+  "Order for 512 servers totaling $255.5 million."
+);
+const diff = JSON.parse(redline_compare(oldBytes, newBytes, "whitespace", true));
+console.log(diff.outcome); // "CHANGES_FOUND"
+console.log(diff.summary.semantic_hunks); // >= 1 (separates numeric/text edits from formatting noise)
 ```
+
+---
+
+## Exported API
+
+All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM boundary overhead:
+
+| Function | Signature | What it returns |
+|---|---|---|
+| `verify_ground_json` | `(claimsJsonl, sourceName, sourcePath, sourceBytes, lockJson?)` | Standard `verify.report.v1` JSON checking verbatim quote spans, numeric values/scales/units, and optional `lock.v0` SHA-256/BLAKE3 hashes against raw document bytes. |
+| `verify_ground_multi_json` | `(claimsJsonl, sourcesJson, lockJson?)` | Same `verify.report.v1` check across multiple named sources (`{ name, path, text \| bytes_base64 }[]`) in a single JS-to-WASM call. |
+| `redline_compare` | `(oldBytes, newBytes, mode, explicit)` | Standard `redline.report.v1` JSON diffing raw text or HTML (`auto` \| `raw` \| `whitespace` \| `html-text`), reporting exact original `[start, end)` byte spans and separating `numeric_changed`, `clause_added`, `clause_removed`, `text_modified`, and `formatting_only`. Set `explicit = false` for redacted zero-retention output. |
+| `sha256_hex` | `(bytes)` | Lowercase hex SHA-256 digest of raw `Uint8Array` bytes. |
+| `blake3_hex` | `(bytes)` | Lowercase hex BLAKE3 digest of raw `Uint8Array` bytes. |
+| `engine_info` | `()` | JSON metadata reporting package name, crate version, available tools, and `wasm_clean: true`. |
+
+---
+
+## Architecture
+
+```text
+  Browser Page / Internal Tool / Claude Artifact
+       |
+       |  raw Uint8Array bytes + JSONL/JSON inputs (coarse boundary)
+       v
+  +----------------------------------------------------------+
+  |  @cmdrvl/web (serial wasm32-unknown-unknown, safe Rust)  |
+  |    verify-engine  (quote spans, numeric scale, lock.v0)  |
+  |    redline        (HTML/prose semantic byte-span diff)   |
+  |    sha2 / blake3  (client-side byte identity)            |
+  |                                                          |
+  |  Zero filesystem · Zero clock · Zero network             |
+  +----------------------------------------------------------+
+       |
+       |  verify.report.v1 / redline.report.v1 JSON
+       v
+  Inline badges, source-excerpt drawers, or offline receipts
+```
+
+---
+
+## Live Today vs. Roadmap
+
+| Status | Modules |
+|---|---|
+| **Live today** | `verify_ground_json`, `verify_ground_multi_json`, `redline_compare`, `sha256_hex`, `blake3_hex`, `engine_info`, native Rust unit tests, CI `wasm-pack` build, and Claude Artifact verifier prompt. |
+| **In progress** | Tabular comparability and minimal numeric diff (`shape` + `rvl` WASM), client-side PII/secret and shingle Bloom scanning (`boundary-detectors` WASM), template recognition and entity extraction (`fingerprint` + `canon` WASM), schema slicing and policy verdicts (`profile` + `assess` WASM), plus published `@cmdrvl/web` npm packages and single-file inline-WASM bundles for CSP-restricted sandboxes. |
+
+---
+
+## Build & Test Locally
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo test
+wasm-pack build --target web --release --out-dir pkg -- --features wasm
+```
+
+Native `cargo test` exercises the exact same core functions (`verify_ground_single`, `verify_ground_multi`, `redline_compare_core`, `sha256_hex_core`, `blake3_hex_core`) compiled into the `.wasm` binary.
+
+---
 
 ## Claude Artifact Prompt
 
-See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md) for a ready-to-paste prompt that builds an interactive Grammarly-style inline SEC verifier Artifact.
+See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md) for a copy-paste prompt that builds an interactive Grammarly-style inline SEC/financial verifier Artifact backed by this engine's verification contract.
+
+---
+
+## Honest Limitations
+
+- **Single-threaded in browser memory:** Serial WASM avoids COOP/COEP deployment friction, but very large files (100 MB+ datasets or multi-gigabyte directories) belong on the native [CMD+RVL CLI](https://github.com/cmdrvl).
+- **No filesystem or network access by design:** Callers pass `Uint8Array` bytes from `<input type="file">`, drag-and-drop, or embedded JSON; the WASM module never makes network requests or reads disk paths.
+- **Pre-npm distribution:** Until the tagged npm and inline-WASM release workflow lands, build locally with `wasm-pack` or grab the `pkg/` artifact from GitHub Actions CI.
+
+---
 
 ## License
 
