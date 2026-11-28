@@ -161,7 +161,7 @@ Native `cargo test` exercises the exact same core functions (`verify_ground_sing
 
 ## Claude Artifact Prompt
 
-See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md) for a copy-paste prompt that builds an interactive Grammarly-style inline SEC/financial verifier Artifact backed by this engine's verification contract.
+See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md) for a copy-paste prompt that builds an interactive Grammarly-style inline SEC/financial verifier Artifact backed by this engine's verification contract. For the full CMD+RVL toolchain guide and CLI usage, see the [Agent Operator Guide (`AGENT_PROMPT.md`)](https://github.com/cmdrvl/.github/blob/main/profile/AGENT_PROMPT.md).
 
 ---
 
