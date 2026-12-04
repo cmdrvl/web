@@ -2,7 +2,7 @@
 
 **Deterministic Rust verification in any browser tab. Zero server, zero file uploads, shared Rust core with the CLI.**
 
-`@cmdrvl/web` brings [CMD+RVL](https://github.com/cmdrvl)'s Rust verification engines (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) directly into static websites, interactive research, internal tools, and **Claude Artifacts** via serial `wasm32-unknown-unknown` WebAssembly.
+`@cmdrvl/web` brings [CMD+RVL](https://github.com/cmdrvl)'s Rust verification engines (`verify ground`, `redline`, `pack`, `SHA-256`, `BLAKE3`) directly into static websites, interactive research, internal tools, and **Claude Artifacts** via serial `wasm32-unknown-unknown` WebAssembly.
 
 > **Try it offline right now:** Browse all 14 pure data & evidence tool demos with copy-ready Claude Artifact prompts — including live compiled Rust WASM on `redline`, `verify`, `hash`, `pack`, and `lock` — plus the full 17-tool CLI directory at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Zero server, zero uploads, works with Wi-Fi off.
 
@@ -47,18 +47,24 @@ Both run the same Rust engines. Choose based on where your files live and who is
 
 ## Quick Example
 
+Install the typed ESM package from the GitHub release.
+
+```bash
+npm install https://github.com/cmdrvl/web/releases/download/v0.2.0/cmdrvl-web-0.2.0.tgz
+```
+
 ```js
 import init, {
   verify_ground_json,
   redline_compare,
   sha256_hex,
-} from "./pkg/cmdrvl_web.js";
+} from "@cmdrvl/web";
 
 await init();
 
 // 1. Verify verbatim quotes, numeric scales, and lock.v0 byte integrity
 const docBytes = new TextEncoder().encode(
-  "As of September 30, 2026, cash totaled $41.2 million and the notes were in default."
+  "As of September 30, 2026, cash totaled US$41.2 million and the notes were in default."
 );
 const lockJson = JSON.stringify({
   version: "lock.v0",
@@ -68,7 +74,7 @@ const claims = [
   {
     claim_id: "cash_sep30",
     source: "q3",
-    quote: "cash totaled $41.2 million",
+    quote: "cash totaled US$41.2 million",
     value: 41.2,
     scale: "millions",
     unit: "USD",
@@ -113,7 +119,24 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 | `redline_compare` | `(oldBytes, newBytes, mode, explicit)` | Standard `redline.report.v1` JSON diffing raw text or HTML (`auto` \| `raw` \| `whitespace` \| `html-text`), reporting exact original `[start, end)` byte spans and separating `numeric_changed`, `clause_added`, `clause_removed`, `text_modified`, and `formatting_only`. Set `explicit = false` for redacted zero-retention output. |
 | `sha256_hex` | `(bytes)` | Lowercase hex SHA-256 digest of raw `Uint8Array` bytes. |
 | `blake3_hex` | `(bytes)` | Lowercase hex BLAKE3 digest of raw `Uint8Array` bytes. |
-| `engine_info` | `()` | JSON metadata reporting package name, crate version, available tools, and `wasm_clean: true`. |
+| `engine_info` | `()` | JSON metadata reporting package name, crate version, compiled tools and Cargo features. |
+| `pack_verify_tar` | `(tarBytes)` | Native `pack.verify.v0` report for an archive. |
+| `pack_verify_manifest` | `(manifestBytes, membersJson, expectedId?)` | Native verification report for a manifest and its complete set of loose files, with an optional trusted ID. |
+| `pack_seal_tar` | `(membersJson, createdRfc3339, note?)` | Deterministic, uncompressed Pack tar bytes. |
+| `pack_render` | `(manifestBytes, membersJson, format)` | Verified redacted audit dossier in `md` or `html`. |
+| `pack_brief` | `(manifestBytes, membersJson, optionsJson?)` | `pack.brief.v0` JSON containing verified Markdown, with optional `training`, `max_rows`, and `max_chars`. |
+
+Pack member lists are JSON arrays with `path` and exactly one of `text` or standard
+`bytes_base64` per file. Supply the actual available file set so missing and
+undeclared files can be detected. Use native `pack.v0` manifests, including for
+loose files fetched by a website. The verify APIs return Pack’s report outcomes.
+Invalid binding arguments and render, brief, or seal refusals throw a JSON refusal string.
+
+For browser sandboxes that block WebAssembly fetches, download
+`cmdrvl-web.inline.js` from the release or import `@cmdrvl/web/inline` from the
+installed package. Call `initInline()` before using its exports. It initializes
+from embedded bytes and works with `connect-src 'none'` when Wasm compilation
+is permitted by the sandbox.
 
 ---
 
@@ -144,8 +167,8 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 
 | Status | Modules |
 |---|---|
-| **Live today** | `verify_ground_json`, `verify_ground_multi_json`, `redline_compare`, `sha256_hex`, `blake3_hex`, `engine_info`, native Rust unit tests, CI `wasm-pack` build, and Claude Artifact verifier prompt. |
-| **In progress** | Tabular comparability and minimal numeric diff (`shape` + `rvl` WASM), client-side PII/secret and shingle Bloom scanning (`boundary-detectors` WASM), template recognition and entity extraction (`fingerprint` + `canon` WASM), schema slicing and policy verdicts (`profile` + `assess` WASM), plus published `@cmdrvl/web` npm packages and single-file inline-WASM bundles for CSP-restricted sandboxes. |
+| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack verification and archive APIs, and the typed and inline GitHub release bundles. |
+| **In progress** | Tabular comparability and numeric diff, client-side boundary scanning, template and entity extraction, profile and policy bindings, and npm-registry distribution. |
 
 ---
 
@@ -154,10 +177,15 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo test
-wasm-pack build --target web --release --out-dir pkg -- --features wasm
+wasm-pack build --target web --release --out-dir pkg -- --locked --no-default-features --features wasm,full
 ```
 
 Native `cargo test` exercises the exact same core functions (`verify_ground_single`, `verify_ground_multi`, `redline_compare_core`, `sha256_hex_core`, `blake3_hex_core`) compiled into the `.wasm` binary.
+
+Hashing and `engine_info` are always available. Default features add
+`verify-ground` and `redline`. Add `pack` for Pack bindings or `full` for all
+currently supported engines. `wasm` enables the JavaScript bindings independently.
+To build a hashing-only WASM module, pass `--no-default-features --features wasm`.
 
 ---
 
@@ -195,9 +223,9 @@ See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md)
 ## Honest Limitations
 
 - **Single-threaded in browser memory:** Serial WASM avoids COOP/COEP deployment friction, but very large files (100 MB+ datasets or multi-gigabyte directories) belong on the native [CMD+RVL CLI](https://github.com/cmdrvl).
-- **Known `verify ground` matching limitation:** The currently pinned `verify-engine` revision matches quotes without word/number boundaries, accepts any matching number in the quote span, and does not yet compare `unit` (tracked as P0 in `cmdrvl/verify` `bd-w2p` and `cmdrvl/web` `bd-cp0`).
+- **Grounded numbers and named units:** Keep the quote tight around the claimed amount. A bare `$` does not establish a named currency such as `USD`. The browser package uses the [verify 0.9.2](https://github.com/cmdrvl/verify/releases/tag/v0.9.2) grounding engine.
 - **No filesystem or network access by design:** Callers pass `Uint8Array` bytes from `<input type="file">`, drag-and-drop, or embedded JSON; the WASM module never makes network requests or reads disk paths.
-- **Pre-npm distribution:** Until the tagged npm and inline-WASM release workflow lands, build locally with `wasm-pack` or grab the `pkg/` artifact from GitHub Actions CI.
+- **Distribution:** Download the package tarball or inline module from [GitHub Releases](https://github.com/cmdrvl/web/releases). GitHub publishes SHA-256 checksums with a build attestation.
 
 ---
 ## Live Examples & Hosted Companions

@@ -1,6 +1,6 @@
 [package]
 name = "cmdrvl-web"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["CMD+RVL <engineering@cmdrvl.com>"]
 description = "Browser WebAssembly build of CMD+RVL deterministic document verification (verify ground, redline, SHA-256/BLAKE3) for static sites and Claude Artifacts."
@@ -18,17 +18,26 @@ crate-type = ["cdylib", "rlib"]
 base64 = "0.22"
 blake3 = "1"
 hex = "0.4"
-redline = { git = "https://github.com/cmdrvl/redline", rev = "0387787bea932549dbedadeba69e40c8a12c5406", default-features = false }
+pack = { git = "https://github.com/cmdrvl/pack", rev = "acc9de5abb973ede1eee9371443fa66897c0fb17", default-features = false, optional = true }
+redline = { git = "https://github.com/cmdrvl/redline", rev = "0387787bea932549dbedadeba69e40c8a12c5406", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-verify-engine = { git = "https://github.com/cmdrvl/verify", rev = "aa26e4826679f90d2c1c2553eb60549e9186b556" }
+verify-engine = { git = "https://github.com/cmdrvl/verify", rev = "76ca739085fe1a3663dc6c538dfe0cad6c6aa6bb", optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 console_error_panic_hook = { version = "0.1", optional = true }
 
 [features]
-default = []
+default = ["core-hash", "verify-ground", "redline"]
+core-hash = []
+verify-ground = ["dep:verify-engine"]
+redline = ["dep:redline"]
+pack = ["dep:pack"]
+full = ["core-hash", "verify-ground", "redline", "pack"]
 wasm = ["dep:wasm-bindgen", "dep:console_error_panic_hook"]
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-Os"]
 
 [profile.release]
 opt-level = "s"

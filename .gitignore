@@ -1,6 +1,8 @@
 /target
 /pkg
 /pkg-node
+/pkg-minimal
+/pkg-slim
+/dist
 /node_modules
-Cargo.lock
 .DS_Store

@@ -6,16 +6,19 @@
 //! One code path serves native tests and `wasm32-unknown-unknown` with zero
 //! filesystem, clock, or network dependencies.
 
-use std::collections::BTreeMap;
-
-use base64::Engine as _;
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
+#[cfg(feature = "verify-ground")]
 use verify_engine::grounding::{self, GroundingDocument};
+#[cfg(feature = "verify-ground")]
+use {serde::Deserialize, std::collections::BTreeMap};
+
+#[cfg(feature = "pack")]
+pub mod pack_api;
 
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
 
+#[cfg(feature = "verify-ground")]
 #[derive(Debug, Deserialize)]
 pub struct SourceEntry {
     pub name: String,
@@ -39,7 +42,19 @@ pub fn blake3_hex_core(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
 
+#[cfg(any(feature = "verify-ground", feature = "pack"))]
+fn decode_file_bytes(encoded: &str) -> Result<Vec<u8>, base64::DecodeError> {
+    let mut bytes = Vec::new();
+    base64::Engine::decode_vec(
+        &base64::engine::general_purpose::STANDARD,
+        encoded,
+        &mut bytes,
+    )?;
+    Ok(bytes)
+}
+
 /// Ground JSONL claims against one in-memory document (plus optional `lock.v0` JSON).
+#[cfg(feature = "verify-ground")]
 pub fn verify_ground_single(
     claims_jsonl: &str,
     source_name: &str,
@@ -68,6 +83,7 @@ pub fn verify_ground_single(
 }
 
 /// Ground JSONL claims across multiple in-memory documents in one coarse call.
+#[cfg(feature = "verify-ground")]
 pub fn verify_ground_multi(
     claims_jsonl: &str,
     sources_json: &str,
@@ -80,9 +96,7 @@ pub fn verify_ground_multi(
     let mut docs = BTreeMap::new();
     for entry in entries {
         let bytes = if let Some(b64) = entry.bytes_base64 {
-            base64::engine::general_purpose::STANDARD
-                .decode(b64)
-                .map_err(|e| format!("decode_base64({}): {e}", entry.name))?
+            decode_file_bytes(&b64).map_err(|e| format!("decode_base64({}): {e}", entry.name))?
         } else if let Some(txt) = entry.text {
             txt.into_bytes()
         } else {
@@ -107,6 +121,7 @@ pub fn verify_ground_multi(
 }
 
 /// Deterministic prose/HTML diff reporting exact original byte spans via `redline`.
+#[cfg(feature = "redline")]
 pub fn redline_compare_core(
     old_bytes: &[u8],
     new_bytes: &[u8],
@@ -134,11 +149,35 @@ pub fn redline_compare_core(
 
 /// Introspection payload describing the compiled engine and capabilities.
 pub fn engine_info_core() -> String {
+    let tools = [
+        #[cfg(feature = "verify-ground")]
+        "verify-ground",
+        #[cfg(feature = "redline")]
+        "redline",
+        #[cfg(feature = "pack")]
+        "pack",
+        "sha256",
+        "blake3",
+    ];
+    let features = [
+        "core-hash",
+        #[cfg(feature = "verify-ground")]
+        "verify-ground",
+        #[cfg(feature = "redline")]
+        "redline",
+        #[cfg(feature = "pack")]
+        "pack",
+        #[cfg(feature = "full")]
+        "full",
+        #[cfg(feature = "wasm")]
+        "wasm",
+    ];
     serde_json::json!({
         "package": "@cmdrvl/web",
         "crate": "cmdrvl-web",
         "version": env!("CARGO_PKG_VERSION"),
-        "tools": ["verify-ground", "redline", "sha256", "blake3"],
+        "tools": tools,
+        "features": features,
         "wasm_clean": true
     })
     .to_string()
@@ -172,7 +211,7 @@ pub fn blake3_hex(bytes: &[u8]) -> String {
     blake3_hex_core(bytes)
 }
 
-#[cfg(feature = "wasm")]
+#[cfg(all(feature = "wasm", feature = "verify-ground"))]
 #[wasm_bindgen]
 pub fn verify_ground_json(
     claims_jsonl: &str,
@@ -191,7 +230,7 @@ pub fn verify_ground_json(
     .map_err(|e| JsValue::from_str(&e))
 }
 
-#[cfg(feature = "wasm")]
+#[cfg(all(feature = "wasm", feature = "verify-ground"))]
 #[wasm_bindgen]
 pub fn verify_ground_multi_json(
     claims_jsonl: &str,
@@ -202,7 +241,7 @@ pub fn verify_ground_multi_json(
         .map_err(|e| JsValue::from_str(&e))
 }
 
-#[cfg(feature = "wasm")]
+#[cfg(all(feature = "wasm", feature = "redline"))]
 #[wasm_bindgen]
 pub fn redline_compare(
     old_bytes: &[u8],
@@ -217,11 +256,12 @@ pub fn redline_compare(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "verify-ground")]
     #[test]
     fn grounds_exact_quote_and_numeric_claim() {
         let doc =
-            b"As of September 30, 2026, cash totaled $41.2 million and the notes were in default.";
-        let claims = r#"{"claim_id":"c1","source":"q3","quote":"cash totaled $41.2 million","value":41.2,"scale":"millions","unit":"USD"}
+            b"As of September 30, 2026, cash totaled US$41.2 million and the notes were in default.";
+        let claims = r#"{"claim_id":"c1","source":"q3","quote":"cash totaled US$41.2 million","value":41.2,"scale":"millions","unit":"USD"}
 {"claim_id":"c2","source":"q3","quote":"the notes were in default"}"#;
         let out = verify_ground_single(claims, "q3", "q3.txt", doc, None).expect("grounding ok");
         let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid json");
@@ -229,6 +269,7 @@ mod tests {
         assert_eq!(parsed["summary"]["failed_rules"], 0);
     }
 
+    #[cfg(feature = "verify-ground")]
     #[test]
     fn detects_lock_drift_on_tampered_bytes() {
         let doc = b"The notes are not convertible.";
@@ -247,6 +288,7 @@ mod tests {
         assert!(err.contains("drifted"), "unexpected error: {err}");
     }
 
+    #[cfg(feature = "redline")]
     #[test]
     fn redlines_prose_change_with_exact_spans() {
         let old = b"Order for 1,152 servers totaling $533.9 million.";
@@ -255,5 +297,64 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid json");
         assert_eq!(parsed["outcome"], "CHANGES_FOUND");
         assert!(parsed["summary"]["semantic_hunks"].as_u64().unwrap_or(0) >= 1);
+    }
+
+    #[cfg(feature = "verify-ground")]
+    #[test]
+    fn grounding_rejects_partial_tokens_unbound_amounts_and_wrong_units() {
+        let cases = [
+            (
+                "The company was profitable.",
+                serde_json::json!({"quote":"profita"}),
+                "FAIL",
+            ),
+            (
+                "Cash totaled $41.2 million.",
+                serde_json::json!({"quote":"1.2 million","value":1.2,"scale":"millions"}),
+                "FAIL",
+            ),
+            (
+                "Cash totaled $41.2 million in 2026.",
+                serde_json::json!({"quote":"Cash totaled $41.2 million in 2026.","value":2026,"scale":"millions","unit":"USD"}),
+                "FAIL",
+            ),
+            (
+                "Cash totaled US$41.2 million.",
+                serde_json::json!({"quote":"Cash totaled US$41.2 million.","value":41.2,"scale":"millions","unit":"EUR"}),
+                "FAIL",
+            ),
+            (
+                "Cash totaled $41.2 million.",
+                serde_json::json!({"quote":"Cash totaled $41.2 million.","value":41.2,"scale":"millions","unit":"USD"}),
+                "FAIL",
+            ),
+            (
+                "Cash totaled US$41.2 million.",
+                serde_json::json!({"quote":"Cash totaled US$41.2 million.","value":41.2,"scale":"millions","unit":"USD"}),
+                "PASS",
+            ),
+        ];
+        for (source, mut claim, expected) in cases {
+            claim["source"] = "filing".into();
+            claim["claim_id"] = "c1".into();
+            let report = verify_ground_single(
+                &claim.to_string(),
+                "filing",
+                "filing.txt",
+                source.as_bytes(),
+                None,
+            )
+            .unwrap();
+            let report: serde_json::Value = serde_json::from_str(&report).unwrap();
+            assert_eq!(report["outcome"], expected, "{source}: {claim}");
+        }
+    }
+
+    #[test]
+    fn hash_tools_are_available_without_optional_engines() {
+        assert_eq!(
+            sha256_hex_core(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
     }
 }

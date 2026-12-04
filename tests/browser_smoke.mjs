@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
+const nets = new Map();
+const files = new Map([
+  ["/cmdrvl-web.inline.js", ["cmdrvl-web.inline.js", "text/javascript"]],
+  ["/cmdrvl_web.js", ["cmdrvl_web.js", "text/javascript"]],
+  ["/cmdrvl_web_bg.wasm", ["cmdrvl_web_bg.wasm", "application/wasm"]],
+]);
+
+const server = createServer(async (req, res) => {
+  const path = new URL(req.url, "http://127.0.0.1").pathname;
+  nets.set(path, (nets.get(path) ?? 0) + 1);
+  if (path === "/inline" || path === "/external") {
+    const inline = path === "/inline";
+    res.writeHead(200, {
+      "Content-Type": "text/html",
+      "Content-Security-Policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src " +
+        (inline ? "'none'" : "'self'"),
+    });
+    res.end('<!doctype html><body>WAIT<script type="module" src="' + path + '.js"></script>');
+  } else if (path === "/inline.js" || path === "/external.js") {
+    const inline = path === "/inline.js";
+    const imports = inline
+      ? 'import { initInline as init, pack_seal_tar, pack_verify_tar, sha256_hex } from "/cmdrvl-web.inline.js";'
+      : 'import init, { pack_seal_tar, pack_verify_tar, sha256_hex } from "/cmdrvl_web.js";';
+    res.writeHead(200, { "Content-Type": "text/javascript" });
+    res.end(imports + "\n" +
+      'await init();\n' +
+      'const tar = pack_seal_tar(JSON.stringify([{path:"source.csv",text:"value\\n42\\n"}]), "2026-12-04T00:00:00Z");\n' +
+      'const ok = sha256_hex(new Uint8Array()) === "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" && ' +
+      'JSON.parse(pack_verify_tar(tar)).outcome === "OK" && ' +
+      'JSON.parse(pack_verify_tar(new Uint8Array())).outcome === "REFUSAL";\n' +
+      'document.body.textContent = ok ? "WASM_SMOKE_PASS" : "WASM_SMOKE_FAIL";');
+  } else if (files.has(path)) {
+    const [filename, type] = files.get(path);
+    try {
+      const bytes = await readFile("dist/package/" + filename);
+      res.writeHead(200, { "Content-Type": type });
+      res.end(bytes);
+    } catch {
+      res.writeHead(500).end();
+    }
+  } else {
+    res.writeHead(404).end();
+  }
+});
+
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+try {
+  const root = "http://127.0.0.1:" + server.address().port;
+  for (const [path, expectedFetches] of [["/inline", 0], ["/external", 1]]) {
+    nets.clear();
+    const { stdout, stderr } = await exec(process.env.CHROME_BIN ?? "google-chrome", [
+      "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking",
+      "--virtual-time-budget=12000", "--dump-dom", root + path,
+    ], { timeout: 30_000 });
+    assert.match(stdout, /<body>WASM_SMOKE_PASS<\/body>/, stderr + "\n" + stdout);
+    assert.equal(nets.get("/cmdrvl_web_bg.wasm") ?? 0, expectedFetches);
+    console.log(path + " Chromium smoke passed, wasm asset requests: " + expectedFetches);
+  }
+} finally {
+  server.close();
+}
