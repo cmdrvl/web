@@ -4,6 +4,8 @@
 
 `@cmdrvl/web` brings [CMD+RVL](https://github.com/cmdrvl)'s Rust verification engines (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) directly into static websites, interactive research, internal tools, and **Claude Artifacts** via serial `wasm32-unknown-unknown` WebAssembly.
 
+> **Try it offline right now:** Browse all 12 pure data & evidence tool demos with copy-ready Claude Artifact prompts (plus the full 15-tool CLI directory) at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Zero server, zero uploads, works with Wi-Fi off.
+
 ---
 
 ## What You Can Build With Web Mode
@@ -156,6 +158,29 @@ wasm-pack build --target web --release --out-dir pkg -- --features wasm
 ```
 
 Native `cargo test` exercises the exact same core functions (`verify_ground_single`, `verify_ground_multi`, `redline_compare_core`, `sha256_hex_core`, `blake3_hex_core`) compiled into the `.wasm` binary.
+
+---
+
+## Interactive Browser Demos & Claude Artifact Prompts
+
+Try 12 pure data and evidence tools offline in your browser at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Each page includes a 4-step interactive walkthrough and a copy-ready Claude Artifact prompt:
+
+| Tool | Interactive demo & Artifact prompt | `@cmdrvl/web` WASM status |
+|---|---|---|
+| **[verify](https://github.com/cmdrvl/verify)** | [cmdrvl.com/tools/verify/](https://cmdrvl.com/tools/verify/) | **Live today** (`verify_ground_json`, `verify_ground_multi_json`) |
+| **[hashbytes (`hash`)](https://github.com/cmdrvl/hash)** | [cmdrvl.com/tools/hash/](https://cmdrvl.com/tools/hash/) | **Live today** (`sha256_hex`, `blake3_hex`) |
+| **[rvl](https://github.com/cmdrvl/rvl)** | [cmdrvl.com/tools/rvl/](https://cmdrvl.com/tools/rvl/) | Browser walkthrough + Artifact prompt (`rvl` WASM in progress) |
+| **[shape](https://github.com/cmdrvl/shape)** | [cmdrvl.com/tools/shape/](https://cmdrvl.com/tools/shape/) | Browser walkthrough + Artifact prompt (`shape` WASM in progress) |
+| **[profile](https://github.com/cmdrvl/profile)** | [cmdrvl.com/tools/profile/](https://cmdrvl.com/tools/profile/) | Browser walkthrough + Artifact prompt (`profile` WASM in progress) |
+| **[pack](https://github.com/cmdrvl/pack)** | [cmdrvl.com/tools/pack/](https://cmdrvl.com/tools/pack/) | Browser walkthrough + Artifact prompt (`sha256_hex` / `lock.v0` live) |
+| **[lock](https://github.com/cmdrvl/lock)** | [cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/) | Browser walkthrough + Artifact prompt (`lock.v0` / `sha256_hex` live) |
+| **[fingerprint](https://github.com/cmdrvl/fingerprint)** | [cmdrvl.com/tools/fingerprint/](https://cmdrvl.com/tools/fingerprint/) | Browser walkthrough + Artifact prompt (`fingerprint` WASM in progress) |
+| **[canon](https://github.com/cmdrvl/canon)** | [cmdrvl.com/tools/canon/](https://cmdrvl.com/tools/canon/) | Browser walkthrough + Artifact prompt (`canon` WASM in progress) |
+| **[benchmark](https://github.com/cmdrvl/benchmark)** | [cmdrvl.com/tools/benchmark/](https://cmdrvl.com/tools/benchmark/) | Browser walkthrough + Artifact prompt |
+| **[assess](https://github.com/cmdrvl/assess)** | [cmdrvl.com/tools/assess/](https://cmdrvl.com/tools/assess/) | Browser walkthrough + Artifact prompt (`assess` WASM in progress) |
+| **[decoding](https://github.com/cmdrvl/decoding)** | [cmdrvl.com/tools/decoding/](https://cmdrvl.com/tools/decoding/) | Browser walkthrough + Artifact prompt |
+
+Local OS and workstation boundary tools ([`veil`](https://cmdrvl.com/tools/veil/), [`airlock`](https://cmdrvl.com/tools/airlock/), [`vacuum`](https://cmdrvl.com/tools/vacuum/), and [`twinning`](https://cmdrvl.com/tools/twinning/)) stay native CLI tools — they have interactive browser simulators/guides on `cmdrvl.com/tools/`, not `@cmdrvl/web` WASM or Claude Artifact prompts.
 
 ---
 
