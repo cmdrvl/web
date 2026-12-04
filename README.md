@@ -200,6 +200,13 @@ See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md)
 - **Pre-npm distribution:** Until the tagged npm and inline-WASM release workflow lands, build locally with `wasm-pack` or grab the `pkg/` artifact from GitHub Actions CI.
 
 ---
+## Live Examples & Hosted Companions
+
+- **Interactive essay (try turning off Wi-Fi):** [AI Needs More Structure](https://cmdrvl.com/blog/ai-needs-more-structure/) embeds `@cmdrvl/web` directly in the article to test three-scope policy gates, Digital Realty's 1,000x iXBRL `scale="0"` redline, and six-month memo + SVG chart tamper detection offline.
+- **Live browser-verified spine pack:** [SEC Form ABS-15G Issuance Filings](https://cmdrvl.com/stats/abs-15g-issuance-filings/) verifies all 92 November 2026 filings and signed `chart.svg` locally in WASM alongside replayable `compute.js`.
+- **Hosted data & MCP servers:** `@cmdrvl/web` handles offline browser verification; when a workflow also needs upstream SEC filings, warehouse tables, or provider lineage, pair it with free [**Receipts MCP**](https://cmdrvl.com/tools/receipts/), keyed [**EDGAR**](https://cmdrvl.com/tools/edgar/) / [**Evidence**](https://cmdrvl.com/tools/evidence/) / [**Data**](https://cmdrvl.com/tools/data/) MCPs ([full catalog](https://cmdrvl.com/mcp-servers/)), or the [**x402 Evidence Pack API**](https://cmdrvl.com/x402/).
+
+---
 
 ## License
 
