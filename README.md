@@ -4,7 +4,7 @@
 
 `@cmdrvl/web` brings [CMD+RVL](https://github.com/cmdrvl)'s Rust verification engines (`verify ground`, `redline`, `SHA-256`, `BLAKE3`) directly into static websites, interactive research, internal tools, and **Claude Artifacts** via serial `wasm32-unknown-unknown` WebAssembly.
 
-> **Try it offline right now:** Browse all 12 pure data & evidence tool demos with copy-ready Claude Artifact prompts (plus the full 15-tool CLI directory) at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Zero server, zero uploads, works with Wi-Fi off.
+> **Try it offline right now:** Browse all 14 pure data & evidence tool demos with copy-ready Claude Artifact prompts — including live compiled Rust WASM on `redline`, `verify`, `hash`, `pack`, and `lock` — plus the full 17-tool CLI directory at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Zero server, zero uploads, works with Wi-Fi off.
 
 ---
 
@@ -163,17 +163,19 @@ Native `cargo test` exercises the exact same core functions (`verify_ground_sing
 
 ## Interactive Browser Demos & Claude Artifact Prompts
 
-Try 12 pure data and evidence tools offline in your browser at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Each page includes a 4-step interactive walkthrough and a copy-ready Claude Artifact prompt:
+Try 14 pure data and evidence tools offline in your browser at **[cmdrvl.com/tools/](https://cmdrvl.com/tools/)**. Each page includes a 4-step interactive walkthrough and a copy-ready Claude Artifact prompt:
 
 | Tool | Interactive demo & Artifact prompt | `@cmdrvl/web` WASM status |
 |---|---|---|
-| **[verify](https://github.com/cmdrvl/verify)** | [cmdrvl.com/tools/verify/](https://cmdrvl.com/tools/verify/) | **Live today** (`verify_ground_json`, `verify_ground_multi_json`) |
-| **[hashbytes (`hash`)](https://github.com/cmdrvl/hash)** | [cmdrvl.com/tools/hash/](https://cmdrvl.com/tools/hash/) | **Live today** (`sha256_hex`, `blake3_hex`) |
+| **[redline](https://github.com/cmdrvl/redline)** | [cmdrvl.com/tools/redline/](https://cmdrvl.com/tools/redline/) | **Live Rust WASM on site** (`redline_compare`) |
+| **[verify](https://github.com/cmdrvl/verify)** | [cmdrvl.com/tools/verify/](https://cmdrvl.com/tools/verify/) | **Live Rust WASM on site** (`verify_ground_json`, `verify_ground_multi_json`) |
+| **[hashbytes (`hash`)](https://github.com/cmdrvl/hash)** | [cmdrvl.com/tools/hash/](https://cmdrvl.com/tools/hash/) | **Live Rust WASM on site** (`sha256_hex`, `blake3_hex`) |
+| **[pack](https://github.com/cmdrvl/pack)** | [cmdrvl.com/tools/pack/](https://cmdrvl.com/tools/pack/) | **Live Rust WASM SHA-256 on site** (`sha256_hex` + `lock.v0`) |
+| **[lock](https://github.com/cmdrvl/lock)** | [cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/) | **Live Rust WASM SHA-256 on site** (`sha256_hex` + `lock.v0`) |
+| **[coverage](https://github.com/cmdrvl/coverage)** | [cmdrvl.com/tools/coverage/](https://cmdrvl.com/tools/coverage/) | Browser walkthrough + Artifact prompt |
 | **[rvl](https://github.com/cmdrvl/rvl)** | [cmdrvl.com/tools/rvl/](https://cmdrvl.com/tools/rvl/) | Browser walkthrough + Artifact prompt (`rvl` WASM in progress) |
 | **[shape](https://github.com/cmdrvl/shape)** | [cmdrvl.com/tools/shape/](https://cmdrvl.com/tools/shape/) | Browser walkthrough + Artifact prompt (`shape` WASM in progress) |
 | **[profile](https://github.com/cmdrvl/profile)** | [cmdrvl.com/tools/profile/](https://cmdrvl.com/tools/profile/) | Browser walkthrough + Artifact prompt (`profile` WASM in progress) |
-| **[pack](https://github.com/cmdrvl/pack)** | [cmdrvl.com/tools/pack/](https://cmdrvl.com/tools/pack/) | Browser walkthrough + Artifact prompt (`sha256_hex` / `lock.v0` live) |
-| **[lock](https://github.com/cmdrvl/lock)** | [cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/) | Browser walkthrough + Artifact prompt (`lock.v0` / `sha256_hex` live) |
 | **[fingerprint](https://github.com/cmdrvl/fingerprint)** | [cmdrvl.com/tools/fingerprint/](https://cmdrvl.com/tools/fingerprint/) | Browser walkthrough + Artifact prompt (`fingerprint` WASM in progress) |
 | **[canon](https://github.com/cmdrvl/canon)** | [cmdrvl.com/tools/canon/](https://cmdrvl.com/tools/canon/) | Browser walkthrough + Artifact prompt (`canon` WASM in progress) |
 | **[benchmark](https://github.com/cmdrvl/benchmark)** | [cmdrvl.com/tools/benchmark/](https://cmdrvl.com/tools/benchmark/) | Browser walkthrough + Artifact prompt |
