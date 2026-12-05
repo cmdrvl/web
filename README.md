@@ -50,7 +50,7 @@ Both run the same Rust engines. Choose based on where your files live and who is
 Install the typed ESM package from the GitHub release.
 
 ```bash
-npm install https://github.com/cmdrvl/web/releases/download/v0.2.0/cmdrvl-web-0.2.0.tgz
+npm install https://github.com/cmdrvl/web/releases/download/v0.3.0/cmdrvl-web-0.3.0.tgz
 ```
 
 ```js
@@ -125,6 +125,26 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 | `pack_seal_tar` | `(membersJson, createdRfc3339, note?)` | Deterministic, uncompressed Pack tar bytes. |
 | `pack_render` | `(manifestBytes, membersJson, format)` | Verified redacted audit dossier in `md` or `html`. |
 | `pack_brief` | `(manifestBytes, membersJson, optionsJson?)` | `pack.brief.v0` JSON containing verified Markdown, with optional `training`, `max_rows`, and `max_chars`. |
+| `coverage_evaluate_json` | `(tableBytes, specYamlOrJson, universesJson?, optionsJson?)` | Native `coverage.report.v0` JSON, including refusals, exact mass, roster coverage and sample adequacy. |
+| `profile_inspect_bytes` | `(tableBytes, explicit, source?)` | Profile schema and column statistics. With `explicit = false`, names and examples remain redacted. |
+| `profile_slice_bytes` | `(tableBytes, preambleSkip, explicit, source?)` | Profile slice metadata. With `explicit = true`, includes the sliced text in `slice_csv`. |
+| `profile_draft_bytes` | `(tableBytes, source?)` | A draft Profile JSON document containing the table's column names. |
+| `profile_evolve_json` | `(frozenProfileYamlOrJson, csvBytes)` | A draft Profile JSON document evolved against the new CSV headers. |
+
+Coverage accepts CSV and TSV bytes, with `source` selecting the label and
+format (defaults to `observed.csv`). A roster is `{ name, source?, text }` or
+`{ name, source?, bytes_base64 }`. Its source defaults to `<name>.csv`.
+Use identical labels and input bytes for byte-for-byte native CLI comparisons.
+The optional JSON overrides are `source`, `declared_total` (an exact decimal
+string), `key` (a name or ordered array), `value`, `weight`, `origin`,
+`stratify_by`, `canon_status`, and `allow_unknown_universe`. Changing
+`allow_unknown_universe` requires an existing `thresholds.universe` section
+and the report hashes the effective spec.
+
+Profile inspect, slice, and draft accept CSV and TSV. Supply a source label
+ending in `.tsv` for tab-delimited bytes. Profile refusals throw a JSON string
+with the upstream error code. Draft and evolve explicitly produce column
+names for local editing.
 
 Pack member lists are JSON arrays with `path` and exactly one of `text` or standard
 `bytes_base64` per file. Supply the actual available file set so missing and
@@ -167,7 +187,7 @@ is permitted by the sandbox.
 
 | Status | Modules |
 |---|---|
-| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack verification and archive APIs, and the typed and inline GitHub release bundles. |
+| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack, Coverage, Profile, and typed and inline GitHub release bundles. |
 | **In progress** | Tabular comparability and numeric diff, client-side boundary scanning, template and entity extraction, profile and policy bindings, and npm-registry distribution. |
 
 ---
@@ -183,9 +203,12 @@ wasm-pack build --target web --release --out-dir pkg -- --locked --no-default-fe
 Native `cargo test` exercises the exact same core functions (`verify_ground_single`, `verify_ground_multi`, `redline_compare_core`, `sha256_hex_core`, `blake3_hex_core`) compiled into the `.wasm` binary.
 
 Hashing and `engine_info` are always available. Default features add
-`verify-ground` and `redline`. Add `pack` for Pack bindings or `full` for all
-currently supported engines. `wasm` enables the JavaScript bindings independently.
-To build a hashing-only WASM module, pass `--no-default-features --features wasm`.
+`verify-ground` and `redline`. Add `pack`, `coverage`, or `profile` for those
+bindings, or `full` for all supported engines. `wasm` enables JavaScript
+bindings independently. A hashing-only build uses `--no-default-features --features wasm`.
+Use `@cmdrvl/web/slim` for grounding, redline, hashing and Pack. Its WASM
+retains the 352 KiB gzipped budget. The default import and `/inline` include
+Coverage's shared tabular parser and Profile, with a 1,536 KiB gzipped budget.
 
 ---
 

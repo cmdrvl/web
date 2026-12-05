@@ -63,12 +63,24 @@ jobs:
           }
           check_size pkg-minimal $((64 * 1024))
           check_size pkg-slim $((352 * 1024))
-          check_size pkg $((352 * 1024))
+          # The full profile includes the pinned Coverage reader and Profile.
+          check_size pkg $((1536 * 1024))
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Fetch pinned Coverage CLI for parity tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/coverage-cli"
+          cd "$RUNNER_TEMP/coverage-cli"
+          archive=coverage-v0.2.0-x86_64-unknown-linux-gnu.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/cmdrvl/coverage/releases/download/v0.2.0/$archive" -o "$archive"
+          echo "b5da733ccfdf65466edc49e0ca047cda4024192baf056a0e2e05bf9f881b283c  $archive" | sha256sum -c -
+          tar -xzf "$archive"
+          echo "COVERAGE_BIN=$PWD/coverage" >> "$GITHUB_ENV"
 
       - name: Run built-artifact WASM parity tests
         run: node tests/wasm_parity.mjs

@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const output = "dist/package";
+const wasmFiles = ["cmdrvl_web.js", "cmdrvl_web.d.ts", "cmdrvl_web_bg.wasm", "cmdrvl_web_bg.wasm.d.ts"];
 const glue = await readFile("pkg/cmdrvl_web.js", "utf8");
 const types = await readFile("pkg/cmdrvl_web.d.ts", "utf8");
 const wasm = await readFile("pkg/cmdrvl_web_bg.wasm");
@@ -13,12 +14,12 @@ const inline = glue + "\n" + [
   "",
 ].join("\n");
 
-await mkdir(output, { recursive: true });
+await mkdir(output + "/slim", { recursive: true });
 await Promise.all([
-  copyFile("pkg/cmdrvl_web.js", output + "/cmdrvl_web.js"),
-  copyFile("pkg/cmdrvl_web.d.ts", output + "/cmdrvl_web.d.ts"),
-  copyFile("pkg/cmdrvl_web_bg.wasm", output + "/cmdrvl_web_bg.wasm"),
-  copyFile("pkg/cmdrvl_web_bg.wasm.d.ts", output + "/cmdrvl_web_bg.wasm.d.ts"),
+  ...wasmFiles.flatMap(file => [
+    copyFile("pkg/" + file, output + "/" + file),
+    copyFile("pkg-slim/" + file, output + "/slim/" + file),
+  ]),
   copyFile("README.md", output + "/README.md"),
   copyFile("LICENSE", output + "/LICENSE"),
   writeFile("dist/cmdrvl-web.inline.js", inline),
@@ -36,13 +37,12 @@ await Promise.all([
     exports: {
       ".": { types: "./cmdrvl_web.d.ts", import: "./cmdrvl_web.js" },
       "./inline": { types: "./cmdrvl-web.inline.d.ts", import: "./cmdrvl-web.inline.js" },
+      "./slim": { types: "./slim/cmdrvl_web.d.ts", import: "./slim/cmdrvl_web.js" },
       "./cmdrvl_web_bg.wasm": "./cmdrvl_web_bg.wasm",
     },
     files: [
-      "cmdrvl_web.js",
-      "cmdrvl_web.d.ts",
-      "cmdrvl_web_bg.wasm",
-      "cmdrvl_web_bg.wasm.d.ts",
+      ...wasmFiles,
+      ...wasmFiles.map(file => "slim/" + file),
       "cmdrvl-web.inline.js",
       "cmdrvl-web.inline.d.ts",
     ],

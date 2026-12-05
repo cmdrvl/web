@@ -12,8 +12,12 @@ use verify_engine::grounding::{self, GroundingDocument};
 #[cfg(feature = "verify-ground")]
 use {serde::Deserialize, std::collections::BTreeMap};
 
+#[cfg(feature = "coverage")]
+pub mod coverage_api;
 #[cfg(feature = "pack")]
 pub mod pack_api;
+#[cfg(feature = "profile")]
+pub mod profile_api;
 
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
@@ -42,7 +46,7 @@ pub fn blake3_hex_core(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
 
-#[cfg(any(feature = "verify-ground", feature = "pack"))]
+#[cfg(any(feature = "verify-ground", feature = "pack", feature = "coverage"))]
 fn decode_file_bytes(encoded: &str) -> Result<Vec<u8>, base64::DecodeError> {
     let mut bytes = Vec::new();
     base64::Engine::decode_vec(
@@ -156,6 +160,10 @@ pub fn engine_info_core() -> String {
         "redline",
         #[cfg(feature = "pack")]
         "pack",
+        #[cfg(feature = "coverage")]
+        "coverage",
+        #[cfg(feature = "profile")]
+        "profile",
         "sha256",
         "blake3",
     ];
@@ -167,6 +175,10 @@ pub fn engine_info_core() -> String {
         "redline",
         #[cfg(feature = "pack")]
         "pack",
+        #[cfg(feature = "coverage")]
+        "coverage",
+        #[cfg(feature = "profile")]
+        "profile",
         #[cfg(feature = "full")]
         "full",
         #[cfg(feature = "wasm")]

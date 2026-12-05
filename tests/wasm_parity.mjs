@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as cmdrvl from "../pkg-node/cmdrvl_web.js";
 
 const info = JSON.parse(cmdrvl.engine_info());
@@ -112,10 +115,97 @@ assert.throws(() => cmdrvl.pack_render(manifest, tamperedEntries, "md"), badPack
 assert.throws(() => cmdrvl.pack_brief(manifest, tamperedEntries), badPack);
 console.log("[PASS] actual WASM Pack seal, verify, render, brief and integrity refusals");
 
+const bytes = text => new TextEncoder().encode(text);
+const notes = "id,balance,origin\na,100000000,x\nb,150000000,x\nc,60000000,y\n";
+const coverageSpec = JSON.stringify({
+  schema_version: 1,
+  spec_id: "example.notes",
+  claim_type: "exact_sum",
+  columns: { key: "id", weight: "balance", origin: "origin" },
+  thresholds: { universe: { complete_min: 0.995, partial_min: 0.6, over_coverage_max: 1.005 } },
+});
+const covered = cmdrvl.coverage_evaluate_json(bytes(notes), coverageSpec, undefined, '{"declared_total":"450000000"}');
+const coverageReport = JSON.parse(covered);
+assert.equal(coverageReport.version, "coverage.report.v0");
+assert.equal(coverageReport.outcome, "PARTIAL");
+assert.equal(coverageReport.metrics.universe.mass_coverage_ratio, 0.688889);
+assert.equal(coverageReport.metrics.universe.unexplained_gap, "140000000");
+assert.equal(coverageReport.metrics.sample_adequacy.n_indep, 2);
+assert.equal(coverageReport.metrics.sample_adequacy.n_eff, 2.66205);
+assert.equal(Object.keys(coverageReport.policy_signals).length, 6);
+const roster = JSON.stringify([{ name: "sec", text: "id\na\nb\nc\n" }]);
+const completeRoster = cmdrvl.coverage_evaluate_json(bytes(notes), coverageSpec, roster);
+assert.equal(JSON.parse(completeRoster).outcome, "ADEQUATE");
+assert.equal(JSON.parse(completeRoster).metrics.universe.entity_coverage_ratio, 1);
+assert.equal(JSON.parse(cmdrvl.coverage_evaluate_json(bytes(notes), coverageSpec, undefined, '{"declared_total":"300000000"}')).policy_signals.universe_band, "OVER_COVERAGE");
+for (const [input, options, code] of [
+  [bytes(notes), '{"key":"missing"}', "E_MISSING_COLUMN"],
+  [bytes(notes + "a,100000000,x\n"), undefined, "E_DUPLICATE_KEY"],
+]) {
+  const report = JSON.parse(cmdrvl.coverage_evaluate_json(input, coverageSpec, undefined, options));
+  assert.equal(report.outcome, "REFUSAL");
+  assert.equal(report.refusal.code, code);
+  assert.equal(report.metrics, null);
+}
+const unknown = JSON.parse(cmdrvl.coverage_evaluate_json(bytes(notes), coverageSpec, undefined, '{"allow_unknown_universe":true}'));
+assert.equal(unknown.outcome, "ADEQUATE");
+assert.equal(unknown.policy_signals.universe_band, "UNKNOWN_UNIVERSE");
+
+if (process.env.COVERAGE_BIN) {
+  const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-web-parity-"));
+  await Promise.all([
+    writeFile(join(cwd, "observed.csv"), notes),
+    writeFile(join(cwd, "sec.csv"), "id\na\nb\nc\n"),
+    writeFile(join(cwd, "spec.json"), coverageSpec),
+  ]);
+  for (const [flags, expected, status] of [
+    [["--declared-total", "450000000"], covered, 1],
+    [["--universe", "sec=sec.csv"], completeRoster, 0],
+    [["--key", "missing"], cmdrvl.coverage_evaluate_json(bytes(notes), coverageSpec, undefined, '{"key":"missing"}'), 2],
+  ]) {
+    const native = spawnSync(process.env.COVERAGE_BIN,
+      ["observed.csv", "--spec", "spec.json", "--json", "--no-witness", ...flags],
+      { cwd, encoding: "utf8" });
+    if (native.error) throw native.error;
+    assert.equal(native.status, status, native.stderr + native.stdout);
+    assert.equal(native.stdout, expected + "\n");
+  }
+  console.log("[PASS] Coverage WASM reports match released CLI bytes and exit semantics");
+}
+
+const profileData = bytes("loan_id,balance,rate\nA,10,0.05\nB,20,0.07\n");
+const inspected = cmdrvl.profile_inspect_bytes(profileData, false);
+assert.ok(!inspected.includes("loan_id"));
+assert.ok(JSON.parse(cmdrvl.profile_inspect_bytes(profileData, true)).columns.some(column => column.name === "loan_id"));
+const exportBytes = bytes("Monthly export\nloan_id,balance\nA,10\nB,20\n");
+const sliced = JSON.parse(cmdrvl.profile_slice_bytes(exportBytes, 1, true));
+assert.equal(sliced.slice_csv, "loan_id,balance\nA,10\nB,20\n");
+assert.equal(sliced.rows.output_data_rows, 2);
+assert.equal(JSON.parse(cmdrvl.profile_slice_bytes(exportBytes, 1, false)).slice_csv, undefined);
+const draft = JSON.parse(cmdrvl.profile_draft_bytes(profileData));
+assert.equal(draft.status, "draft");
+assert.deepEqual(draft.include_columns, ["loan_id", "balance", "rate"]);
+const frozen = JSON.stringify({
+  ...draft,
+  status: "frozen",
+  profile_id: "csv.loan_tape.core.v0",
+  profile_version: 0,
+  profile_family: "csv.loan_tape.core",
+  profile_sha256: "sha256:" + "0123456789abcdef".repeat(4),
+  hashing: { algorithm: "sha256" },
+  key: ["loan_id"],
+});
+const evolved = JSON.parse(cmdrvl.profile_evolve_json(frozen, bytes("loan_id,balance,issuer\nA,10,Example\n")));
+assert.equal(evolved.status, "draft");
+assert.deepEqual(evolved.include_columns, ["loan_id", "balance", "issuer"]);
+assert.throws(() => cmdrvl.profile_evolve_json(JSON.stringify(draft), profileData),
+  error => JSON.parse(String(error)).code === "E_INVALID_SCHEMA");
+console.log("[PASS] real WASM Coverage and Profile evaluations with planted negatives");
+
 for (const [directory, expectedTools] of [
   ["pkg-minimal", ["sha256", "blake3"]],
   ["pkg-slim", ["verify-ground", "redline", "pack", "sha256", "blake3"]],
-  ["pkg", ["verify-ground", "redline", "pack", "sha256", "blake3"]],
+  ["pkg", ["verify-ground", "redline", "pack", "coverage", "profile", "sha256", "blake3"]],
 ]) {
   const base = new URL("../" + directory + "/", import.meta.url);
   const browser = await import(new URL("cmdrvl_web.js", base));
@@ -126,6 +216,8 @@ for (const [directory, expectedTools] of [
   assert.equal(typeof browser.verify_ground_json === "function", expectedTools.includes("verify-ground"));
   assert.equal(typeof browser.redline_compare === "function", expectedTools.includes("redline"));
   assert.equal(typeof browser.pack_verify_tar === "function", expectedTools.includes("pack"));
+  assert.equal(typeof browser.coverage_evaluate_json === "function", expectedTools.includes("coverage"));
+  assert.equal(typeof browser.profile_inspect_bytes === "function", expectedTools.includes("profile"));
   assert.equal(build.features.includes("full"), directory === "pkg");
 }
 console.log("[PASS] minimal, slim, and full WASM advertise their actual exports");
