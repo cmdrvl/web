@@ -63,24 +63,31 @@ jobs:
           }
           check_size pkg-minimal $((64 * 1024))
           check_size pkg-slim $((352 * 1024))
-          # The full profile includes the pinned Coverage reader and Profile.
-          check_size pkg $((1536 * 1024))
+          # Full includes the pinned Coverage reader plus Shape and RVL.
+          check_size pkg $((1664 * 1024))
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Fetch pinned Coverage CLI for parity tests
+      - name: Fetch pinned CLIs for parity tests
         run: |
-          mkdir -p "$RUNNER_TEMP/coverage-cli"
-          cd "$RUNNER_TEMP/coverage-cli"
-          archive=coverage-v0.2.0-x86_64-unknown-linux-gnu.tar.gz
-          curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/cmdrvl/coverage/releases/download/v0.2.0/$archive" -o "$archive"
-          echo "b5da733ccfdf65466edc49e0ca047cda4024192baf056a0e2e05bf9f881b283c  $archive" | sha256sum -c -
-          tar -xzf "$archive"
-          echo "COVERAGE_BIN=$PWD/coverage" >> "$GITHUB_ENV"
+          fetch_cli() (
+            set -e
+            local tool="$1" version="$2" checksum="$3"
+            mkdir -p "$RUNNER_TEMP/$tool-cli"
+            cd "$RUNNER_TEMP/$tool-cli"
+            local archive="$tool-$version-x86_64-unknown-linux-gnu.tar.gz"
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://github.com/cmdrvl/$tool/releases/download/$version/$archive" -o "$archive"
+            echo "$checksum  $archive" | sha256sum -c -
+            tar -xzf "$archive"
+            echo "${tool^^}_BIN=$PWD/$tool" >> "$GITHUB_ENV"
+          )
+          fetch_cli coverage v0.2.0 b5da733ccfdf65466edc49e0ca047cda4024192baf056a0e2e05bf9f881b283c
+          fetch_cli shape v0.12.0 0b33bc2557883cd399c28b9dfd918d3f372797f1cbb6cbc25c5db472060175de
+          fetch_cli rvl v0.12.0 1fcc64afa39c50058fef70cfdf6af0d8755e26f01402cab5198e3cb217fe4706
 
       - name: Run built-artifact WASM parity tests
         run: node tests/wasm_parity.mjs

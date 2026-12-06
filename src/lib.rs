@@ -18,6 +18,8 @@ pub mod coverage_api;
 pub mod pack_api;
 #[cfg(feature = "profile")]
 pub mod profile_api;
+#[cfg(feature = "tabular-diff")]
+pub mod tabular_diff;
 
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
@@ -164,6 +166,10 @@ pub fn engine_info_core() -> String {
         "coverage",
         #[cfg(feature = "profile")]
         "profile",
+        #[cfg(feature = "tabular-diff")]
+        "shape",
+        #[cfg(feature = "tabular-diff")]
+        "rvl",
         "sha256",
         "blake3",
     ];
@@ -179,6 +185,8 @@ pub fn engine_info_core() -> String {
         "coverage",
         #[cfg(feature = "profile")]
         "profile",
+        #[cfg(feature = "tabular-diff")]
+        "tabular-diff",
         #[cfg(feature = "full")]
         "full",
         #[cfg(feature = "wasm")]

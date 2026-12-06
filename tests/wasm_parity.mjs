@@ -202,10 +202,78 @@ assert.throws(() => cmdrvl.profile_evolve_json(JSON.stringify(draft), profileDat
   error => JSON.parse(String(error)).code === "E_INVALID_SCHEMA");
 console.log("[PASS] real WASM Coverage and Profile evaluations with planted negatives");
 
+const before = "loan_id,region,balance,rate\nL1,East,1000.5,0.05\nL2,West,2000,0.06\nL3,North,300.25,0.04\n";
+const after = "loan_id,region,balance,rate\nL1,East,1000.5,0.05\nL2,West,2150,0.06\nL3,North,300.25,0.045\n";
+const diffCases = [
+  {tool: "shape", old: before, next: after, options: {key_columns: ["loan_id"], explicit: true},
+    flags: ["--key", "loan_id", "--explicit"], status: 0, outcome: "COMPATIBLE"},
+  {tool: "shape", old: before, next: "a,b,c\n1,2,3\n", options: {},
+    flags: [], status: 1, outcome: "INCOMPATIBLE"},
+  {tool: "shape", old: "", next: "", options: {}, flags: [], status: 2, outcome: "REFUSAL"},
+  {tool: "rvl", old: before, next: after, options: {key: "loan_id", threshold: "0.99999", tolerance: "0.004999999999999999999"},
+    flags: ["--key", "loan_id", "--threshold", "0.99999", "--tolerance", "0.004999999999999999999"],
+    status: 1, outcome: "REAL_CHANGE", check: report => assert.equal(report.contributors.length, 2)},
+  {tool: "rvl", old: before, next: after, options: {key: "loan_id", threshold: "0.99999", tolerance: "0.005"},
+    flags: ["--key", "loan_id", "--threshold", "0.99999", "--tolerance", "0.005"],
+    status: 1, outcome: "REAL_CHANGE", check: report => assert.equal(report.contributors.length, 1)},
+  {tool: "rvl", old: before, next: after, options: {key: "missing"},
+    flags: ["--key", "missing"], status: 2, outcome: "REFUSAL"},
+];
+const currencyOld = 'id,amount,status\nA,"$1,000.00",open\nB,($25.00),closed\n';
+const currencyNew = 'id,amount,status\nA,"$1,100.00",closed\nB,($50.00),closed\n';
+diffCases.push(
+  {tool: "rvl", old: currencyOld, next: currencyNew, options: {key: "id", explicit: true, exhaustive: true},
+    flags: ["--key", "id", "--explicit", "--exhaustive"], status: 1, outcome: "REAL_CHANGE",
+    check: report => assert.deepEqual(report.contributors.map(({delta, share}) => [delta, share]), [[100, 0.8], [-25, 0.2]])},
+  {tool: "rvl", old: currencyOld, next: currencyNew, options: {key: "id", explicit: true, non_numeric: true},
+    flags: ["--key", "id", "--explicit", "--non-numeric"], status: 1, outcome: "REAL_CHANGE",
+    check: report => assert.equal(report.non_numeric.categorical_transitions[0].count, 1)},
+);
+for (const {tool, old, next, options, flags, status, outcome, check} of diffCases) {
+  const evaluate = tool === "shape" ? cmdrvl.shape_evaluate : cmdrvl.rvl_compare;
+  const output = evaluate(bytes(old), bytes(next), JSON.stringify(options));
+  const report = JSON.parse(output);
+  assert.equal(report.version, tool + ".v0");
+  assert.equal(report.outcome, outcome, output);
+  if (check) check(report);
+  if (status === 2) assert.match(report.refusal.code, /^E_/);
+  const binary = process.env[tool.toUpperCase() + "_BIN"];
+  if (binary) {
+    const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-web-diff-"));
+    await Promise.all([writeFile(join(cwd, "old.csv"), old), writeFile(join(cwd, "new.csv"), next)]);
+    const native = spawnSync(binary, ["old.csv", "new.csv", "--json", "--no-witness", ...flags], {
+      cwd, encoding: "utf8", env: {...process.env, RVL_REDACTION_KEY: undefined},
+    });
+    if (native.error) throw native.error;
+    assert.equal(native.status, status, native.stderr + native.stdout);
+    assert.deepEqual(report, JSON.parse(native.stdout));
+    if (tool === "rvl") assert.equal(output + "\n", native.stdout);
+  }
+}
+const composites = bytes("trust,note,balance\na,1,100\na,2,200\n");
+const compositeShape = JSON.parse(cmdrvl.shape_evaluate(composites, composites, JSON.stringify({
+  key_columns: ["trust", "note"], min_coverage: 1, explicit: true,
+})));
+assert.equal(compositeShape.outcome, "COMPATIBLE");
+assert.equal(compositeShape.checks.key_viability.coverage, 1);
+const keyFailure = JSON.parse(cmdrvl.shape_evaluate(composites, composites, '{"key_columns":["trust"]}'));
+assert.equal(keyFailure.checks.key_viability.status, "fail");
+const small = bytes("id,value\na,1\nb,1\n");
+const larger = bytes("id,value\na,4\nb,2\n");
+for (const [threshold, count] of [["0.75", 1], ["0.75000000000000000001", 2]]) {
+  const output = cmdrvl.rvl_compare(small, larger, JSON.stringify({key:"id", threshold, tolerance:"0"}));
+  assert.equal(JSON.parse(output).contributors.length, count);
+}
+assert.throws(() => cmdrvl.rvl_compare(small, larger, '{"tolerance":0.005}'),
+  error => JSON.parse(String(error)).refusal.code === "E_BAD_OPTIONS");
+assert.throws(() => cmdrvl.rvl_compare(small, larger, '{"threshold":"1.01"}'),
+  error => JSON.parse(String(error)).refusal.code === "E_BAD_OPTIONS");
+console.log("[PASS] Shape and RVL WASM structural gates, exact thresholds and tolerance, and typed refusals");
+
 for (const [directory, expectedTools] of [
   ["pkg-minimal", ["sha256", "blake3"]],
   ["pkg-slim", ["verify-ground", "redline", "pack", "sha256", "blake3"]],
-  ["pkg", ["verify-ground", "redline", "pack", "coverage", "profile", "sha256", "blake3"]],
+  ["pkg", ["verify-ground", "redline", "pack", "coverage", "profile", "shape", "rvl", "sha256", "blake3"]],
 ]) {
   const base = new URL("../" + directory + "/", import.meta.url);
   const browser = await import(new URL("cmdrvl_web.js", base));
@@ -218,6 +286,8 @@ for (const [directory, expectedTools] of [
   assert.equal(typeof browser.pack_verify_tar === "function", expectedTools.includes("pack"));
   assert.equal(typeof browser.coverage_evaluate_json === "function", expectedTools.includes("coverage"));
   assert.equal(typeof browser.profile_inspect_bytes === "function", expectedTools.includes("profile"));
+  assert.equal(typeof browser.shape_evaluate === "function", expectedTools.includes("shape"));
+  assert.equal(typeof browser.rvl_compare === "function", expectedTools.includes("rvl"));
   assert.equal(build.features.includes("full"), directory === "pkg");
 }
 console.log("[PASS] minimal, slim, and full WASM advertise their actual exports");

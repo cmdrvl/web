@@ -36,8 +36,8 @@ const server = createServer(async (req, res) => {
   } else if (path === "/inline.js" || path === "/external.js") {
     const inline = path === "/inline.js";
     const imports = inline
-      ? 'import { initInline as init, coverage_evaluate_json, profile_inspect_bytes, pack_seal_tar, pack_verify_tar, sha256_hex } from "/cmdrvl-web.inline.js";'
-      : 'import init, { coverage_evaluate_json, profile_inspect_bytes, pack_seal_tar, pack_verify_tar, sha256_hex } from "/cmdrvl_web.js";';
+      ? 'import { initInline as init, coverage_evaluate_json, profile_inspect_bytes, pack_seal_tar, pack_verify_tar, sha256_hex, shape_evaluate, rvl_compare } from "/cmdrvl-web.inline.js";'
+      : 'import init, { coverage_evaluate_json, profile_inspect_bytes, pack_seal_tar, pack_verify_tar, sha256_hex, shape_evaluate, rvl_compare } from "/cmdrvl_web.js";';
     res.writeHead(200, { "Content-Type": "text/javascript" });
     res.end(imports + "\n" +
       'await init();\n' +
@@ -46,10 +46,14 @@ const server = createServer(async (req, res) => {
       'const spec = JSON.stringify({schema_version:1,spec_id:"smoke",claim_type:"exact_sum",columns:{key:"entity",weight:"amount"},thresholds:{universe:{complete_min:1,partial_min:0.5,over_coverage_max:1.005}}});\n' +
       'const coverage = JSON.parse(coverage_evaluate_json(csv, spec, undefined, JSON.stringify({declared_total:"4"})));\n' +
       'const profile = JSON.parse(profile_inspect_bytes(csv, false));\n' +
+      'const changed = new TextEncoder().encode("entity,amount\\na,4\\n");\n' +
+      'const shape = JSON.parse(shape_evaluate(csv, changed));\n' +
+      'const rvl = JSON.parse(rvl_compare(csv, changed, JSON.stringify({key:"entity", explicit:true})));\n' +
       'const ok = sha256_hex(new Uint8Array()) === "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" && ' +
       'JSON.parse(pack_verify_tar(tar)).outcome === "OK" && ' +
       'JSON.parse(pack_verify_tar(new Uint8Array())).outcome === "REFUSAL" && ' +
       'coverage.outcome === "PARTIAL" && coverage.metrics.universe.mass_coverage_ratio === 0.75 && ' +
+      'shape.outcome === "COMPATIBLE" && rvl.outcome === "REAL_CHANGE" && rvl.contributors[0].delta === 1 && ' +
       'profile.row_count === 1 && profile.columns.every(column => !("name" in column));\n' +
       'document.body.textContent = ok ? "WASM_SMOKE_PASS" : "WASM_SMOKE_FAIL " + JSON.stringify({coverage:coverage.outcome,refusal:coverage.refusal,profile:profile.row_count});');
   } else if (files.has(path)) {

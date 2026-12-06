@@ -50,7 +50,7 @@ Both run the same Rust engines. Choose based on where your files live and who is
 Install the typed ESM package from the GitHub release.
 
 ```bash
-npm install https://github.com/cmdrvl/web/releases/download/v0.3.0/cmdrvl-web-0.3.0.tgz
+npm install https://github.com/cmdrvl/web/releases/download/v0.4.0/cmdrvl-web-0.4.0.tgz
 ```
 
 ```js
@@ -130,6 +130,17 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 | `profile_slice_bytes` | `(tableBytes, preambleSkip, explicit, source?)` | Profile slice metadata. With `explicit = true`, includes the sliced text in `slice_csv`. |
 | `profile_draft_bytes` | `(tableBytes, source?)` | A draft Profile JSON document containing the table's column names. |
 | `profile_evolve_json` | `(frozenProfileYamlOrJson, csvBytes)` | A draft Profile JSON document evolved against the new CSV headers. |
+| `shape_evaluate` | `(oldBytes, newBytes, optionsJson?)` | Native `shape.v0` structural comparison with schema, type, and key checks. |
+| `rvl_compare` | `(oldBytes, newBytes, optionsJson?)` | Native `rvl.v0` numeric Pareto or non-numeric comparison. |
+
+Shape and RVL accept CSV and TSV bytes. For Shape, `key_columns` takes an
+ordered array and `min_coverage` takes a ratio from 0 to 1. For RVL, `key`
+names one column and `key_mode` is `exact` or `overlap`. Pass `threshold`
+and `tolerance` as decimal strings to preserve exact boundary decisions.
+RVL also accepts `non_numeric`, `exhaustive`, `audit_fields`, and
+`max_audit_changes`. Both accept `old_name`, `new_name`, `explicit`
+(defaults to false), and an optional ASCII `delimiter` byte. Input refusals
+are JSON reports. Invalid options throw a JSON string with `E_BAD_OPTIONS`.
 
 Coverage accepts CSV and TSV bytes, with `source` selecting the label and
 format (defaults to `observed.csv`). A roster is `{ name, source?, text }` or
@@ -187,7 +198,7 @@ is permitted by the sandbox.
 
 | Status | Modules |
 |---|---|
-| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack, Coverage, Profile, and typed and inline GitHub release bundles. |
+| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack, Coverage, Profile, Shape, and RVL in the GitHub release bundles. |
 | **In progress** | Tabular comparability and numeric diff, client-side boundary scanning, template and entity extraction, profile and policy bindings, and npm-registry distribution. |
 
 ---
@@ -208,7 +219,8 @@ bindings, or `full` for all supported engines. `wasm` enables JavaScript
 bindings independently. A hashing-only build uses `--no-default-features --features wasm`.
 Use `@cmdrvl/web/slim` for grounding, redline, hashing and Pack. Its WASM
 retains the 352 KiB gzipped budget. The default import and `/inline` include
-Coverage's shared tabular parser and Profile, with a 1,536 KiB gzipped budget.
+Coverage, Profile, Shape, and RVL, with a 1,664 KiB gzipped budget. Use
+`tabular-diff` with `wasm` for a custom build containing both comparison engines.
 
 ---
 
@@ -224,8 +236,8 @@ Try 14 pure data and evidence tools offline in your browser at **[cmdrvl.com/too
 | **[pack](https://github.com/cmdrvl/pack)** | [cmdrvl.com/tools/pack/](https://cmdrvl.com/tools/pack/) | **Live Rust WASM on site** (`pack_seal_tar`, `pack_verify_manifest`, `pack_brief`) |
 | **[lock](https://github.com/cmdrvl/lock)** | [cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/) | **Live Rust WASM SHA-256 on site** (`sha256_hex` + `lock.v0`) |
 | **[coverage](https://github.com/cmdrvl/coverage)** | [cmdrvl.com/tools/coverage/](https://cmdrvl.com/tools/coverage/) | **Live Rust WASM on site** (`coverage_evaluate_json`) |
-| **[rvl](https://github.com/cmdrvl/rvl)** | [cmdrvl.com/tools/rvl/](https://cmdrvl.com/tools/rvl/) | Browser walkthrough + Artifact prompt (`rvl` WASM in progress) |
-| **[shape](https://github.com/cmdrvl/shape)** | [cmdrvl.com/tools/shape/](https://cmdrvl.com/tools/shape/) | Browser walkthrough + Artifact prompt (`shape` WASM in progress) |
+| **[rvl](https://github.com/cmdrvl/rvl)** | [cmdrvl.com/tools/rvl/](https://cmdrvl.com/tools/rvl/) | Available in the package (`rvl_compare`) |
+| **[shape](https://github.com/cmdrvl/shape)** | [cmdrvl.com/tools/shape/](https://cmdrvl.com/tools/shape/) | Available in the package (`shape_evaluate`) |
 | **[profile](https://github.com/cmdrvl/profile)** | [cmdrvl.com/tools/profile/](https://cmdrvl.com/tools/profile/) | **Live Rust WASM on site** (`profile_inspect_bytes`, `profile_slice_bytes`, `profile_draft_bytes`, `profile_evolve_json`) |
 | **[fingerprint](https://github.com/cmdrvl/fingerprint)** | [cmdrvl.com/tools/fingerprint/](https://cmdrvl.com/tools/fingerprint/) | Browser walkthrough + Artifact prompt (`fingerprint` WASM in progress) |
 | **[canon](https://github.com/cmdrvl/canon)** | [cmdrvl.com/tools/canon/](https://cmdrvl.com/tools/canon/) | Browser walkthrough + Artifact prompt (`canon` WASM in progress) |
