@@ -1,6 +1,6 @@
 [package]
 name = "cmdrvl-web"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 authors = ["CMD+RVL <engineering@cmdrvl.com>"]
 description = "Browser WebAssembly build of CMD+RVL deterministic document verification (verify ground, redline, SHA-256/BLAKE3) for static sites and Claude Artifacts."
@@ -18,6 +18,7 @@ crate-type = ["cdylib", "rlib"]
 base64 = "0.22"
 benchmark = { git = "https://github.com/cmdrvl/benchmark", rev = "ca75e99d5d4538546ab41b5aa4db2d6f57439295", default-features = false, optional = true }
 blake3 = "1"
+canon-core = { git = "https://github.com/cmdrvl/canon", rev = "3b73562838948ee51a934dcd47a898ca7b31feea", optional = true }
 coverage = { git = "https://github.com/cmdrvl/coverage", rev = "fa8a4faf1857e3ad5c59fb135565be3882fd47e3", default-features = false, optional = true }
 decoding = { git = "https://github.com/cmdrvl/decoding", rev = "7cec57123b70ac8c483231e17939726f5df0fee1", default-features = false, optional = true }
 hex = "0.4"
@@ -47,6 +48,7 @@ tabular-diff = ["dep:rvl", "dep:shape"]
 benchmark = ["dep:benchmark"]
 decoding = ["dep:decoding"]
 lock = ["dep:lock"]
+canon = ["dep:canon-core"]
 full = ["core-hash", "verify-ground", "redline", "pack", "coverage", "profile", "tabular-diff", "benchmark", "decoding", "lock"]
 wasm = ["dep:wasm-bindgen", "dep:console_error_panic_hook"]
 

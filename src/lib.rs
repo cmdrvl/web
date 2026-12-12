@@ -14,6 +14,8 @@ use {serde::Deserialize, std::collections::BTreeMap};
 
 #[cfg(feature = "benchmark")]
 pub mod benchmark_api;
+#[cfg(feature = "canon")]
+pub mod canon_api;
 #[cfg(feature = "coverage")]
 pub mod coverage_api;
 #[cfg(feature = "decoding")]
@@ -187,6 +189,8 @@ pub fn engine_info_core() -> String {
         "decoding",
         #[cfg(feature = "lock")]
         "lock",
+        #[cfg(feature = "canon")]
+        "canon",
         "sha256",
         "blake3",
     ];
@@ -210,6 +214,8 @@ pub fn engine_info_core() -> String {
         "decoding",
         #[cfg(feature = "lock")]
         "lock",
+        #[cfg(feature = "canon")]
+        "canon",
         #[cfg(feature = "full")]
         "full",
         #[cfg(feature = "wasm")]

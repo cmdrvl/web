@@ -49,6 +49,9 @@ jobs:
           wasm-pack build --target web --release --out-dir pkg-slim -- --locked --no-default-features --features wasm,verify-ground,redline,pack
           wasm-pack build --target web --release --out-dir pkg -- --locked --no-default-features --features wasm,full
           wasm-pack build --target nodejs --release --out-dir pkg-node -- --locked --no-default-features --features wasm,full
+          # Canon is opt-in (operator decision 2026-12-12: it would push full past its
+          # budget), so its parity tests run against a Canon-only Node build.
+          wasm-pack build --target nodejs --release --out-dir pkg-canon -- --locked --no-default-features --features wasm,canon
 
       - name: Check optimized browser WASM size budgets
         run: |
@@ -96,6 +99,7 @@ jobs:
           fetch_cli benchmark v0.6.0 25af5ebac102da17c5f5a22561e28a799cb79a3798c70fac202a9ca0210dba53
           fetch_cli decoding v0.8.0 3caea09a9d711c32e25f406d8a2bcffe4cba39dd83c19c55a5faa36c270d7cf0
           fetch_cli lock v0.8.0 e6da7b0b4be5712f2f1b59152ad60661256353395f5c0ad4d2f707ee39488231 lock-0.8.0
+          fetch_cli canon v0.21.0 f96fcf5c01c8fc7a5ccc882d358aca49754b487732d67fa6f2df9844091c8d6d canon-v0.21.0
 
       - name: Run built-artifact WASM parity tests
         run: node tests/wasm_parity.mjs

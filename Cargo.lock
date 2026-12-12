@@ -187,6 +187,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "canon-core"
+version = "0.20.0"
+source = "git+https://github.com/cmdrvl/canon?rev=3b73562838948ee51a934dcd47a898ca7b31feea#3b73562838948ee51a934dcd47a898ca7b31feea"
+dependencies = [
+ "rapidfuzz",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "cc"
 version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -272,11 +283,12 @@ dependencies = [
 
 [[package]]
 name = "cmdrvl-web"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64",
  "benchmark",
  "blake3",
+ "canon-core",
  "console_error_panic_hook",
  "coverage",
  "decoding",
@@ -867,6 +879,12 @@ name = "r-efi"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+
+[[package]]
+name = "rapidfuzz"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "270e04e5ea61d40841942bb15e451c29ee1618637bcf97fc7ede5dd4a9b1601b"
 
 [[package]]
 name = "redline"
