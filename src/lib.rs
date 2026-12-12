@@ -12,8 +12,14 @@ use verify_engine::grounding::{self, GroundingDocument};
 #[cfg(feature = "verify-ground")]
 use {serde::Deserialize, std::collections::BTreeMap};
 
+#[cfg(feature = "benchmark")]
+pub mod benchmark_api;
 #[cfg(feature = "coverage")]
 pub mod coverage_api;
+#[cfg(feature = "decoding")]
+pub mod decoding_api;
+#[cfg(feature = "lock")]
+pub mod lock_api;
 #[cfg(feature = "pack")]
 pub mod pack_api;
 #[cfg(feature = "profile")]
@@ -48,7 +54,12 @@ pub fn blake3_hex_core(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
 
-#[cfg(any(feature = "verify-ground", feature = "pack", feature = "coverage"))]
+#[cfg(any(
+    feature = "verify-ground",
+    feature = "pack",
+    feature = "coverage",
+    feature = "lock"
+))]
 fn decode_file_bytes(encoded: &str) -> Result<Vec<u8>, base64::DecodeError> {
     let mut bytes = Vec::new();
     base64::Engine::decode_vec(
@@ -170,6 +181,12 @@ pub fn engine_info_core() -> String {
         "shape",
         #[cfg(feature = "tabular-diff")]
         "rvl",
+        #[cfg(feature = "benchmark")]
+        "benchmark",
+        #[cfg(feature = "decoding")]
+        "decoding",
+        #[cfg(feature = "lock")]
+        "lock",
         "sha256",
         "blake3",
     ];
@@ -187,6 +204,12 @@ pub fn engine_info_core() -> String {
         "profile",
         #[cfg(feature = "tabular-diff")]
         "tabular-diff",
+        #[cfg(feature = "benchmark")]
+        "benchmark",
+        #[cfg(feature = "decoding")]
+        "decoding",
+        #[cfg(feature = "lock")]
+        "lock",
         #[cfg(feature = "full")]
         "full",
         #[cfg(feature = "wasm")]

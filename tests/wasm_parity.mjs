@@ -270,10 +270,134 @@ assert.throws(() => cmdrvl.rvl_compare(small, larger, '{"threshold":"1.01"}'),
   error => JSON.parse(String(error)).refusal.code === "E_BAD_OPTIONS");
 console.log("[PASS] Shape and RVL WASM structural gates, exact thresholds and tolerance, and typed refusals");
 
+const native = (variable, args, cwd) => {
+  const result = spawnSync(process.env[variable], args, { cwd, encoding: "utf8" });
+  if (result.error) throw result.error;
+  return result;
+};
+
+// Benchmark: exact numbers beyond f64, wrong values, missing rows, refusals.
+const benchCsv = "id,part,amount\nA,01,9007199254740993\n";
+const benchGold = (entity, expected) =>
+  JSON.stringify({ entity, field: "amount", expected, compare_as: "number" });
+const benchCases = [
+  [benchGold("A|01", "9007199254740993"), "PASS", 0],
+  [benchGold("A|01", "9007199254740992"), "FAIL", 1],
+  [benchGold("Z|01", "3"), "FAIL", 1],
+  ['{"entity":', "REFUSAL", 2],
+];
+const benchOptions = JSON.stringify({ key: ["id", "part"] });
+const benchReports = benchCases.map(([gold]) =>
+  JSON.parse(cmdrvl.benchmark_evaluate_json(bytes(benchCsv), bytes(gold), benchOptions)));
+benchCases.forEach(([, outcome], index) => assert.equal(benchReports[index].outcome, outcome));
+assert.notDeepEqual(benchReports[1].summary, benchReports[2].summary, "missing rows must not look like wrong values");
+assert.equal(benchReports[3].refusal.code, "E_BAD_ASSERTIONS");
+assert.equal(JSON.parse(cmdrvl.benchmark_evaluate_json(bytes(benchCsv), bytes(benchCases[0][0]), '{"key":"nope"}')).refusal.code, "E_KEY_NOT_FOUND");
+assert.throws(() => cmdrvl.benchmark_evaluate_json(bytes(benchCsv), bytes(""), '{"key":"id","lockfiles":[]}'),
+  error => JSON.parse(String(error)).refusal.code === "E_PROFILE_INVALID");
+if (process.env.BENCHMARK_BIN) {
+  const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-web-benchmark-"));
+  await writeFile(join(cwd, "candidate.csv"), benchCsv);
+  for (const [index, [gold, , status]] of benchCases.entries()) {
+    await writeFile(join(cwd, "gold.jsonl"), gold);
+    const run = native("BENCHMARK_BIN",
+      ["candidate.csv", "--assertions", "gold.jsonl", "--key", "id,part", "--no-witness", "--json"], cwd);
+    assert.equal(run.status, status, run.stderr + run.stdout);
+    const expected = JSON.parse(run.stdout);
+    if (status === 2) assert.equal(benchReports[index].refusal.code, expected.refusal.code);
+    else assert.deepEqual(benchReports[index], expected);
+  }
+  console.log("[PASS] Benchmark WASM reports match the released CLI and exit semantics");
+}
+
+// Decoding: released fixture, and two agreeing claims from one origin do not corroborate.
+const fixture = name => readFile(new URL("./fixtures/decoding/" + name, import.meta.url));
+const decodingPolicy = await fixture("legacy.decode.v0.json");
+const decodingClaims = await fixture("mixed_source.jsonl");
+const converged = cmdrvl.decoding_converge_json(decodingClaims, decodingPolicy);
+assert.equal(converged + "\n", String(await fixture("mixed_source.convergence.json")));
+const scopedClaim = (id, origin) => JSON.stringify({
+  event: "claim.v0", claim_id: "sha256:" + String(id).padStart(64, "0"),
+  source: { kind: "parser_extraction", scanner: "web-fixture",
+    artifact_id: "sha256:" + String(id + 100).padStart(64, "0"), locator: { kind: "fixture", value: String(id) } },
+  subject: { kind: "fund", id: "test-fund" }, property_type: "numeric_scalar",
+  value: { kind: "numeric_scalar", value: 100, scale: "dollars" }, confidence: 0.9,
+  context: { accession: "filing-a", document: "document-a", amendment: "original", asof: "2026-03-31",
+    currency: "USD", unit: "dollars", scope: "consolidated", grain: "position:row-1" },
+  ancestry: { status: "known", origin_source_ids: [origin] },
+});
+const decodingTotals = claims => JSON.parse(cmdrvl.decoding_converge_json(bytes(claims.join("\n")), decodingPolicy)).totals;
+assert.equal(decodingTotals([scopedClaim(1, "issuer-filing"), scopedClaim(2, "independent-document")]).converged, 1);
+const sharedOrigin = decodingTotals([scopedClaim(1, "filing-a"), scopedClaim(2, "filing-a")]);
+assert.equal(sharedOrigin.converged, 0);
+assert.equal(sharedOrigin.escalated, 1);
+assert.throws(() => cmdrvl.decoding_converge_json(bytes('{"event":"nope"}'), decodingPolicy),
+  error => JSON.parse(String(error)).code === "E_CLAIM_INVALID");
+assert.throws(() => cmdrvl.decoding_converge_json(bytes(""), bytes("{}")),
+  error => JSON.parse(String(error)).code === "E_POLICY_INVALID");
+if (process.env.DECODING_BIN) {
+  const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-web-decoding-"));
+  const sharedClaims = [scopedClaim(1, "filing-a"), scopedClaim(2, "filing-a")].join("\n") + "\n";
+  for (const [claims, expected] of [
+    [decodingClaims, converged],
+    [sharedClaims, cmdrvl.decoding_converge_json(bytes(sharedClaims), decodingPolicy)],
+  ]) {
+    await Promise.all([writeFile(join(cwd, "claims.jsonl"), claims), writeFile(join(cwd, "policy.json"), decodingPolicy)]);
+    const run = native("DECODING_BIN", ["archaeology", "claims.jsonl", "--policy", "policy.json",
+      "--convergence", "convergence.json", "--json"], cwd);
+    assert.equal(run.status, 1, run.stderr);
+    assert.equal(await readFile(join(cwd, "convergence.json"), "utf8"), expected + "\n");
+  }
+  console.log("[PASS] Decoding WASM convergence matches released CLI bytes");
+}
+
+// Lock: deterministic creation, drift, missing, closed-set extras, tampered lock_hash.
+const lockMembers = JSON.stringify([{ path: "member.txt", text: "original" }]);
+const lockCreated = "2026-12-09T09:30:00Z";
+const lockVerify = (lock, members, options) => JSON.parse(cmdrvl.lock_verify_json(lock, members, options));
+const lockReason = (lock, members, options) => lockVerify(lock, members, options).members.failures[0]?.reason;
+for (const algorithm of ["sha256", "blake3"]) {
+  const options = JSON.stringify({ created: lockCreated, algorithm });
+  const created = cmdrvl.lock_create_json(lockMembers, options);
+  assert.equal(created, cmdrvl.lock_create_json(lockMembers, options));
+  const digest = algorithm === "sha256" ? cmdrvl.sha256_hex(bytes("original")) : cmdrvl.blake3_hex(bytes("original"));
+  assert.equal(JSON.parse(created).members[0].bytes_hash, `${algorithm}:${digest}`);
+  assert.equal(lockVerify(created, lockMembers).outcome, "VERIFY_OK");
+  assert.equal(lockReason(created, JSON.stringify([{ path: "member.txt", text: "ORIGINAL" }])), "HASH_MISMATCH");
+  assert.equal(lockReason(created, JSON.stringify([{ path: "member.txt", text: "original!" }])), "SIZE_MISMATCH");
+  assert.equal(lockReason(created, "[]"), "MISSING");
+  const withExtra = JSON.stringify([{ path: "member.txt", text: "original" }, { path: "extra", text: "x" }]);
+  assert.equal(lockVerify(created, withExtra).outcome, "VERIFY_OK");
+  assert.equal(lockReason(created, withExtra, '{"closed_set":true}'), "EXTRA_MEMBER");
+  assert.equal(lockVerify(created.replace(lockCreated, "2026-12-08T09:30:00Z"), lockMembers).outcome, "VERIFY_FAILED");
+  if (process.env.LOCK_BIN) {
+    const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-web-lock-"));
+    await writeFile(join(cwd, "input.jsonl"), JSON.stringify({
+      version: "hash.v0", path: "member.txt", bytes_hash: `${algorithm}:${digest}`, size: 8 }));
+    const run = native("LOCK_BIN", ["input.jsonl", "--created", lockCreated, "--no-witness"], cwd);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout, created);
+    await writeFile(join(cwd, "lock.json"), created);
+    for (const [text, status] of [["original", 0], ["ORIGINAL", 1], ["original!", 1]]) {
+      await writeFile(join(cwd, "member.txt"), text);
+      const verified = native("LOCK_BIN", ["verify", "lock.json", "--root", ".", "--json", "--no-witness"], cwd);
+      assert.equal(verified.status, status, verified.stderr);
+      assert.equal(verified.stdout, cmdrvl.lock_verify_json(created, JSON.stringify([{ path: "member.txt", text }])));
+    }
+  }
+}
+assert.equal(lockVerify("not JSON", lockMembers).refusal.code, "E_BAD_LOCKFILE");
+for (const created of ["", "2026-12-09T09:30:00-05:00"]) {
+  assert.throws(() => cmdrvl.lock_create_json(lockMembers, JSON.stringify({ created })),
+    error => JSON.parse(String(error)).outcome === "REFUSAL");
+}
+if (process.env.LOCK_BIN) console.log("[PASS] Lock WASM create and verify match released CLI bytes");
+console.log("[PASS] real WASM Benchmark, Decoding and Lock with planted negatives");
+
 for (const [directory, expectedTools] of [
   ["pkg-minimal", ["sha256", "blake3"]],
   ["pkg-slim", ["verify-ground", "redline", "pack", "sha256", "blake3"]],
-  ["pkg", ["verify-ground", "redline", "pack", "coverage", "profile", "shape", "rvl", "sha256", "blake3"]],
+  ["pkg", ["verify-ground", "redline", "pack", "coverage", "profile", "shape", "rvl", "benchmark", "decoding", "lock", "sha256", "blake3"]],
 ]) {
   const base = new URL("../" + directory + "/", import.meta.url);
   const browser = await import(new URL("cmdrvl_web.js", base));
@@ -288,6 +412,9 @@ for (const [directory, expectedTools] of [
   assert.equal(typeof browser.profile_inspect_bytes === "function", expectedTools.includes("profile"));
   assert.equal(typeof browser.shape_evaluate === "function", expectedTools.includes("shape"));
   assert.equal(typeof browser.rvl_compare === "function", expectedTools.includes("rvl"));
+  assert.equal(typeof browser.benchmark_evaluate_json === "function", expectedTools.includes("benchmark"));
+  assert.equal(typeof browser.decoding_converge_json === "function", expectedTools.includes("decoding"));
+  assert.equal(typeof browser.lock_create_json === "function", expectedTools.includes("lock"));
   assert.equal(build.features.includes("full"), directory === "pkg");
 }
 console.log("[PASS] minimal, slim, and full WASM advertise their actual exports");

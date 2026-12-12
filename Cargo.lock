@@ -75,6 +75,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "benchmark"
+version = "0.6.0"
+source = "git+https://github.com/cmdrvl/benchmark?rev=ca75e99d5d4538546ab41b5aa4db2d6f57439295#ca75e99d5d4538546ab41b5aa4db2d6f57439295"
+dependencies = [
+ "bigdecimal",
+ "blake3",
+ "cmdrvl-core 0.1.0 (git+https://github.com/cmdrvl/core?rev=9cdf14a55f33fd8f426cbeb54fca478885239e7c)",
+ "csv",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "bigdecimal"
+version = "0.4.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8fa3f3d8cbf4dffcfe4991de61d012bef509a409ecbe9dd41049bfe32b4d4653"
+dependencies = [
+ "autocfg",
+ "libm",
+ "num-bigint 0.4.8",
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -247,10 +275,13 @@ name = "cmdrvl-web"
 version = "0.4.0"
 dependencies = [
  "base64",
+ "benchmark",
  "blake3",
  "console_error_panic_hook",
  "coverage",
+ "decoding",
  "hex",
+ "lock",
  "pack",
  "profile",
  "redline",
@@ -331,8 +362,8 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "coverage"
-version = "0.2.0"
-source = "git+https://github.com/cmdrvl/coverage?rev=b903acd6d370d42ee2c102dfccb760b49a6741a2#b903acd6d370d42ee2c102dfccb760b49a6741a2"
+version = "0.5.0"
+source = "git+https://github.com/cmdrvl/coverage?rev=fa8a4faf1857e3ad5c59fb135565be3882fd47e3#fa8a4faf1857e3ad5c59fb135565be3882fd47e3"
 dependencies = [
  "cmdrvl-core 0.1.0 (git+https://github.com/cmdrvl/core?rev=b586ad301501142a663c9905ea243ba268047125)",
  "cmdrvl-tabular",
@@ -402,6 +433,19 @@ name = "debug_unsafe"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7eed2c4702fa172d1ce21078faa7c5203e69f5394d48cc436d25928394a867a2"
+
+[[package]]
+name = "decoding"
+version = "0.8.0"
+source = "git+https://github.com/cmdrvl/decoding?rev=7cec57123b70ac8c483231e17939726f5df0fee1#7cec57123b70ac8c483231e17939726f5df0fee1"
+dependencies = [
+ "bigdecimal",
+ "hmac",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sha2",
+]
 
 [[package]]
 name = "digest"
@@ -604,6 +648,8 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -634,6 +680,19 @@ name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
+
+[[package]]
+name = "lock"
+version = "0.8.0"
+source = "git+https://github.com/cmdrvl/lock?rev=5622bbe85fb57011f029d610a5cc6df4a9e670c9#5622bbe85fb57011f029d610a5cc6df4a9e670c9"
+dependencies = [
+ "blake3",
+ "chrono",
+ "cmdrvl-core 0.1.0 (git+https://github.com/cmdrvl/core?rev=b586ad301501142a663c9905ea243ba268047125)",
+ "serde",
+ "serde_json",
+ "sha2",
+]
 
 [[package]]
 name = "log"
@@ -721,8 +780,8 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "pack"
-version = "0.9.0"
-source = "git+https://github.com/cmdrvl/pack?rev=acc9de5abb973ede1eee9371443fa66897c0fb17#acc9de5abb973ede1eee9371443fa66897c0fb17"
+version = "0.10.0"
+source = "git+https://github.com/cmdrvl/pack?rev=c4f0bbaebc728685478589608dac67565390df93#c4f0bbaebc728685478589608dac67565390df93"
 dependencies = [
  "blake3",
  "cmdrvl-core 0.1.0 (git+https://github.com/cmdrvl/core?rev=b586ad301501142a663c9905ea243ba268047125)",
@@ -811,8 +870,8 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "redline"
-version = "0.1.0"
-source = "git+https://github.com/cmdrvl/redline?rev=0387787bea932549dbedadeba69e40c8a12c5406#0387787bea932549dbedadeba69e40c8a12c5406"
+version = "0.1.2"
+source = "git+https://github.com/cmdrvl/redline?rev=0e98afba72f6126d7f462bf4b3f41fa5debbb46e#0e98afba72f6126d7f462bf4b3f41fa5debbb46e"
 dependencies = [
  "blake3",
  "entities",
@@ -830,8 +889,8 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvl"
-version = "0.12.0"
-source = "git+https://github.com/cmdrvl/rvl?rev=7efdf1f51a0184e812d6f210c7ee842684b6284e#7efdf1f51a0184e812d6f210c7ee842684b6284e"
+version = "0.13.0"
+source = "git+https://github.com/cmdrvl/rvl?rev=9464b54104d4806340751db9567dcfa021c992b1#9464b54104d4806340751db9567dcfa021c992b1"
 dependencies = [
  "blake3",
  "cmdrvl-core 0.1.0 (git+https://github.com/cmdrvl/core?rev=b586ad3)",
@@ -998,6 +1057,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "thiserror"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+dependencies = [
+ "thiserror-impl",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "tiny-keccak"
 version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1044,8 +1123,8 @@ checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 
 [[package]]
 name = "verify-core"
-version = "0.9.2"
-source = "git+https://github.com/cmdrvl/verify?rev=76ca739085fe1a3663dc6c538dfe0cad6c6aa6bb#76ca739085fe1a3663dc6c538dfe0cad6c6aa6bb"
+version = "0.10.2"
+source = "git+https://github.com/cmdrvl/verify?rev=b2b2630e0a372bf2d339e72a98f8e998acaae1a3#b2b2630e0a372bf2d339e72a98f8e998acaae1a3"
 dependencies = [
  "serde",
  "serde_json",
@@ -1053,8 +1132,8 @@ dependencies = [
 
 [[package]]
 name = "verify-engine"
-version = "0.9.2"
-source = "git+https://github.com/cmdrvl/verify?rev=76ca739085fe1a3663dc6c538dfe0cad6c6aa6bb#76ca739085fe1a3663dc6c538dfe0cad6c6aa6bb"
+version = "0.10.2"
+source = "git+https://github.com/cmdrvl/verify?rev=b2b2630e0a372bf2d339e72a98f8e998acaae1a3#b2b2630e0a372bf2d339e72a98f8e998acaae1a3"
 dependencies = [
  "cmdrvl-core 0.1.0 (git+https://github.com/cmdrvl/core?rev=9cdf14a55f33fd8f426cbeb54fca478885239e7c)",
  "serde",

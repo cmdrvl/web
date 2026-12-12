@@ -132,6 +132,29 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 | `profile_evolve_json` | `(frozenProfileYamlOrJson, csvBytes)` | A draft Profile JSON document evolved against the new CSV headers. |
 | `shape_evaluate` | `(oldBytes, newBytes, optionsJson?)` | Native `shape.v0` structural comparison with schema, type, and key checks. |
 | `rvl_compare` | `(oldBytes, newBytes, optionsJson?)` | Native `rvl.v0` numeric Pareto or non-numeric comparison. |
+| `benchmark_evaluate_json` | `(candidateBytes, goldBytes, optionsJson)` | Native `benchmark.v0` score of a CSV or JSONL candidate against gold assertion JSONL, with accuracy and coverage reported separately. |
+| `decoding_converge_json` | `(claimsBytes, policyBytes)` | Native `convergence.v0` report for `claim.v0` JSONL under a caller-supplied JSON policy. Claims sharing one known origin do not corroborate each other. |
+| `lock_create_json` | `(membersJson, optionsJson)` | Deterministic, self-hashed `lock.v0` JSON for the supplied members. |
+| `lock_verify_json` | `(lockJson, membersJson, optionsJson?)` | Native `lock verify --json` report: `VERIFY_OK` or `VERIFY_FAILED` with `MISSING`, `SIZE_MISMATCH`, `HASH_MISMATCH` or `EXTRA_MEMBER` failures, or a refusal. |
+
+Benchmark options require `key` (a column name, comma-separated names, or an
+ordered array). Optional fields are `format` (`csv` or `jsonl`, inferred from
+`candidate_label`, default `csv`), `candidate_label` (default
+`candidate.csv`), `assertion_label` (default `gold.jsonl`) and `explicit`
+(default false, which keeps entity keys and values ordinal-redacted). Input
+refusals are `REFUSAL` reports carrying the native code. Unknown options throw
+`E_PROFILE_INVALID`. Lockfile checks need the CLI.
+
+Decoding takes the same JSON policy file as `decoding archaeology --policy`.
+Invalid claims or policies throw `{ code, message }` with `E_CLAIM_INVALID` or
+`E_POLICY_INVALID`.
+
+Lock members use the same `{ path, text | bytes_base64 }` list as Pack.
+`lock_create_json` requires `created`, a UTC RFC 3339 timestamp, so output
+never depends on a clock. It also accepts `algorithm` (`sha256` default, or
+`blake3`), `dataset_id`, `as_of` and `note`. `lock_verify_json` accepts
+`{ "closed_set": true }` to report supplied files the lock does not declare.
+Creation refusals throw the native refusal JSON.
 
 Shape and RVL accept CSV and TSV bytes. For Shape, `key_columns` takes an
 ordered array and `min_coverage` takes a ratio from 0 to 1. For RVL, `key`
@@ -199,6 +222,7 @@ is permitted by the sandbox.
 | Status | Modules |
 |---|---|
 | **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack, Coverage, Profile, Shape, and RVL in the GitHub release bundles. |
+| **Built, next release** | Benchmark, Decoding, and Lock. |
 | **In progress** | Tabular comparability and numeric diff, client-side boundary scanning, template and entity extraction, profile and policy bindings, and npm-registry distribution. |
 
 ---
@@ -215,11 +239,13 @@ Native `cargo test` exercises the exact same core functions (`verify_ground_sing
 
 Hashing and `engine_info` are always available. Default features add
 `verify-ground` and `redline`. Add `pack`, `coverage`, or `profile` for those
-bindings, or `full` for all supported engines. `wasm` enables JavaScript
+bindings, `benchmark`, `decoding` or `lock` for those engines, or `full` for all
+supported engines. `wasm` enables JavaScript
 bindings independently. A hashing-only build uses `--no-default-features --features wasm`.
 Use `@cmdrvl/web/slim` for grounding, redline, hashing and Pack. Its WASM
 retains the 352 KiB gzipped budget. The default import and `/inline` include
-Coverage, Profile, Shape, and RVL, with a 1,664 KiB gzipped budget. Use
+Coverage, Profile, Shape, RVL, Benchmark, Decoding, and Lock, with a
+1,856 KiB gzipped budget. Use
 `tabular-diff` with `wasm` for a custom build containing both comparison engines.
 
 ---
@@ -234,16 +260,16 @@ Try 14 pure data and evidence tools offline in your browser at **[cmdrvl.com/too
 | **[verify](https://github.com/cmdrvl/verify)** | [cmdrvl.com/tools/verify/](https://cmdrvl.com/tools/verify/) | **Live Rust WASM on site** (`verify_ground_json`, `verify_ground_multi_json`) |
 | **[hashbytes (`hash`)](https://github.com/cmdrvl/hash)** | [cmdrvl.com/tools/hash/](https://cmdrvl.com/tools/hash/) | **Live Rust WASM on site** (`sha256_hex`, `blake3_hex`) |
 | **[pack](https://github.com/cmdrvl/pack)** | [cmdrvl.com/tools/pack/](https://cmdrvl.com/tools/pack/) | **Live Rust WASM on site** (`pack_seal_tar`, `pack_verify_manifest`, `pack_brief`) |
-| **[lock](https://github.com/cmdrvl/lock)** | [cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/) | **Live Rust WASM SHA-256 on site** (`sha256_hex` + `lock.v0`) |
+| **[lock](https://github.com/cmdrvl/lock)** | [cmdrvl.com/tools/lock/](https://cmdrvl.com/tools/lock/) | **Live Rust WASM SHA-256 on site** (`sha256_hex` + `lock.v0`); native Lock in the package (`lock_create_json`, `lock_verify_json`) |
 | **[coverage](https://github.com/cmdrvl/coverage)** | [cmdrvl.com/tools/coverage/](https://cmdrvl.com/tools/coverage/) | **Live Rust WASM on site** (`coverage_evaluate_json`) |
 | **[rvl](https://github.com/cmdrvl/rvl)** | [cmdrvl.com/tools/rvl/](https://cmdrvl.com/tools/rvl/) | Available in the package (`rvl_compare`) |
 | **[shape](https://github.com/cmdrvl/shape)** | [cmdrvl.com/tools/shape/](https://cmdrvl.com/tools/shape/) | Available in the package (`shape_evaluate`) |
 | **[profile](https://github.com/cmdrvl/profile)** | [cmdrvl.com/tools/profile/](https://cmdrvl.com/tools/profile/) | **Live Rust WASM on site** (`profile_inspect_bytes`, `profile_slice_bytes`, `profile_draft_bytes`, `profile_evolve_json`) |
 | **[fingerprint](https://github.com/cmdrvl/fingerprint)** | [cmdrvl.com/tools/fingerprint/](https://cmdrvl.com/tools/fingerprint/) | Browser walkthrough + Artifact prompt (`fingerprint` WASM in progress) |
 | **[canon](https://github.com/cmdrvl/canon)** | [cmdrvl.com/tools/canon/](https://cmdrvl.com/tools/canon/) | Browser walkthrough + Artifact prompt (`canon` WASM in progress) |
-| **[benchmark](https://github.com/cmdrvl/benchmark)** | [cmdrvl.com/tools/benchmark/](https://cmdrvl.com/tools/benchmark/) | Browser walkthrough + Artifact prompt |
+| **[benchmark](https://github.com/cmdrvl/benchmark)** | [cmdrvl.com/tools/benchmark/](https://cmdrvl.com/tools/benchmark/) | Available in the package (`benchmark_evaluate_json`) |
 | **[assess](https://github.com/cmdrvl/assess)** | [cmdrvl.com/tools/assess/](https://cmdrvl.com/tools/assess/) | Browser walkthrough + Artifact prompt (`assess` WASM in progress) |
-| **[decoding](https://github.com/cmdrvl/decoding)** | [cmdrvl.com/tools/decoding/](https://cmdrvl.com/tools/decoding/) | Browser walkthrough + Artifact prompt |
+| **[decoding](https://github.com/cmdrvl/decoding)** | [cmdrvl.com/tools/decoding/](https://cmdrvl.com/tools/decoding/) | Available in the package (`decoding_converge_json`) |
 
 Local OS and workstation boundary tools ([`veil`](https://cmdrvl.com/tools/veil/), [`airlock`](https://cmdrvl.com/tools/airlock/), [`vacuum`](https://cmdrvl.com/tools/vacuum/), and [`twinning`](https://cmdrvl.com/tools/twinning/)) stay native CLI tools — they have interactive browser simulators/guides on `cmdrvl.com/tools/`, not `@cmdrvl/web` WASM or Claude Artifact prompts.
 
@@ -258,7 +284,7 @@ See [`examples/claude-artifact-prompt.md`](./examples/claude-artifact-prompt.md)
 ## Honest Limitations
 
 - **Single-threaded in browser memory:** Serial WASM avoids COOP/COEP deployment friction, but very large files (100 MB+ datasets or multi-gigabyte directories) belong on the native [CMD+RVL CLI](https://github.com/cmdrvl).
-- **Grounded numbers and named units:** Keep the quote tight around the claimed amount. A bare `$` does not establish a named currency such as `USD`. The browser package uses the [verify 0.9.2](https://github.com/cmdrvl/verify/releases/tag/v0.9.2) grounding engine.
+- **Grounded numbers and named units:** Keep the quote tight around the claimed amount. A bare `$` does not establish a named currency such as `USD`. The browser package uses the [verify 0.10.2](https://github.com/cmdrvl/verify/releases/tag/v0.10.2) grounding engine.
 - **No filesystem or network access by design:** Callers pass `Uint8Array` bytes from `<input type="file">`, drag-and-drop, or embedded JSON; the WASM module never makes network requests or reads disk paths.
 - **Distribution:** Download the package tarball or inline module from [GitHub Releases](https://github.com/cmdrvl/web/releases). GitHub publishes SHA-256 checksums with a build attestation.
 

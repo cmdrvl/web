@@ -98,6 +98,8 @@ struct BriefInput {
     training: bool,
     max_rows: Option<usize>,
     max_chars: Option<usize>,
+    include_context: Vec<String>,
+    allow_context_in_training: bool,
 }
 
 /// Return pack.brief.v0 JSON, including the verified Markdown brief.
@@ -122,6 +124,8 @@ pub fn brief(
             .max_rows
             .unwrap_or_else(|| BriefOptions::default().max_rows),
         max_chars: input.max_chars,
+        include_context: input.include_context,
+        allow_context_in_training: input.allow_context_in_training,
     };
     with_members(members_json, |members| {
         let report = pack::brief::brief_report_in_memory(&manifest, members, &options)

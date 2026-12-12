@@ -1,0 +1,29 @@
+{
+  "policy_id": "legacy.decode.v0",
+  "auto_resolve": ["exists", "schema", "constraint"],
+  "min_corroboration": {
+    "reads": 2,
+    "writes": 2,
+    "depends_on": 2,
+    "used_by": 2,
+    "schedule": 2,
+    "valid_values": 2,
+    "numeric_scalar": 2,
+    "semantic_label": 2,
+    "authoritative_for": 2
+  },
+  "source_priority": {
+    "liveness": ["db_scan", "file_scan", "repo_scan"],
+    "numeric_scalar": ["sec_xbrl", "dera", "balance_sheet", "parser_extraction"]
+  },
+  "numeric_tolerance": {
+    "numeric_scalar": {
+      "relative_percent": 0.01,
+      "absolute": 1000000
+    }
+  },
+  "numeric_scale_inference": {
+    "factors": [1000, 1000000, 1000000000],
+    "max_relative_after": 0.01
+  }
+}
