@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as cmdrvl from "../pkg-node/cmdrvl_web.js";
-import * as canonWasm from "../pkg-canon/cmdrvl_web.js";
+import * as optIn from "../pkg-opt-in/cmdrvl_web.js";
 
 const info = JSON.parse(cmdrvl.engine_info());
 assert.equal(info.package, "@cmdrvl/web");
@@ -395,42 +395,87 @@ for (const created of ["", "2026-12-09T09:30:00-05:00"]) {
 if (process.env.LOCK_BIN) console.log("[PASS] Lock WASM create and verify match released CLI bytes");
 console.log("[PASS] real WASM Benchmark, Decoding and Lock with planted negatives");
 
+// Assess (opt-in `assess` feature): every decision band, typed refusals, byte parity with the released CLI.
+const assessFixtures = new URL("./fixtures/assess/", import.meta.url);
+const assessFile = name => readFile(new URL(name, assessFixtures), "utf8");
+const assessPolicy = await readFile(new URL("loan_tape_monthly_v1.yaml", assessFixtures));
+const [shapeOk, shapePartial, rvlChange, verifyPass, verifyFail] = await Promise.all(
+  ["shape_compatible.json", "shape_incompatible_partial.json", "rvl_real_change.json", "verify_pass.json", "verify_fail.json"].map(assessFile));
+const rvlOther = JSON.stringify({ tool: "rvl", version: "rvl.v0", outcome: "REFUSAL", refusal: { code: "E_OTHER" } });
+const constraints = JSON.stringify({ tool: "verify", version: "verify.constraint.v1" });
+const assessExit = report => report.refusal ? 2 : { PROCEED: 0, PROCEED_WITH_RISK: 0, ESCALATE: 1, BLOCK: 3 }[report.decision_band];
+const assessCases = [
+  ["PROCEED", [["shape.json", shapeOk], ["rvl.json", rvlChange], ["verify.json", verifyPass]]],
+  ["PROCEED_WITH_RISK", [["shape.json", shapePartial], ["rvl.json", rvlChange], ["verify.json", verifyPass]]],
+  ["ESCALATE", [["shape.json", shapeOk], ["rvl.json", rvlChange], ["verify.json", verifyFail]]],
+  ["BLOCK", [["shape.json", shapeOk], ["rvl.json", rvlOther], ["verify.json", verifyPass]]],
+  ["E_INCOMPLETE_BASIS", [["shape.json", shapeOk]]],
+  ["E_DUPLICATE_TOOL", [["a.json", shapeOk], ["b.json", shapeOk]]],
+  ["E_BAD_ARTIFACT", [["shape.json", shapeOk], ["rvl.json", rvlChange], ["constraints.json", constraints]]],
+];
+const assessOutputs = assessCases.map(([expected, items]) => {
+  const output = optIn.assess_evaluate_json(JSON.stringify(items.map(([path, text]) => ({ path, text }))), assessPolicy);
+  const report = JSON.parse(output);
+  assert.equal(report.refusal ? report.refusal.code : report.decision_band, expected, output);
+  return output;
+});
+const badPolicy = JSON.parse(optIn.assess_evaluate_json('[{"path":"a.json","text":"{}"}]', bytes("rules: ["), "mine.yaml"));
+assert.equal(badPolicy.refusal.code, "E_BAD_POLICY");
+assert.match(badPolicy.refusal.message, /path `mine\.yaml`/);
+assert.equal(JSON.parse(optIn.assess_evaluate_json("[]", assessPolicy)).refusal.code, "E_BAD_ARTIFACT");
+assert.deepEqual(Object.keys(JSON.parse(assessOutputs[6]).refusal.detail), ["artifact", "expected_version", "received_version"]);
+if (process.env.ASSESS_BIN) {
+  for (const [index, [expected, items]] of assessCases.entries()) {
+    const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-assess-"));
+    for (const [path, text] of items) await writeFile(join(cwd, path), text);
+    await writeFile(join(cwd, "policy.yaml"), assessPolicy);
+    const run = spawnSync(process.env.ASSESS_BIN,
+      [...items.map(([path]) => path), "--policy", "policy.yaml", "--json", "--no-witness"],
+      { cwd, encoding: "utf8", env: { ...process.env, HOME: cwd, EPISTEMIC_WITNESS: join(cwd, "witness.jsonl") } });
+    if (run.error) throw run.error;
+    assert.equal(run.stdout, assessOutputs[index], `${expected}: ${run.stderr}`);
+    assert.equal(run.status, assessExit(JSON.parse(run.stdout)), expected);
+  }
+  console.log("[PASS] Assess WASM decisions and refusals match released CLI bytes and exit codes");
+}
+console.log("[PASS] real WASM Assess across all four bands and typed refusals");
+
 // Canon (opt-in `canon` feature): normalize, exact snapshot lookup, zero-retention sidecars.
-assert.deepEqual(JSON.parse(canonWasm.engine_info()).tools, ["canon", "sha256", "blake3"]);
+assert.deepEqual(JSON.parse(optIn.engine_info()).tools, ["assess", "canon", "sha256", "blake3"]);
 const canonFixtures = new URL("./fixtures/canon/", import.meta.url);
 const canonSnapshot = await readFile(new URL("cusip-isin.snapshot.json", canonFixtures), "utf8");
 const canonCsv = await readFile(new URL("partial.csv", canonFixtures), "utf8");
 const canonValues = canonCsv.trim().split("\n").slice(1).map(line => line.split(",")[0]);
 const canonRefusal = error => JSON.parse(String(error)).refusal.code;
-const normalized = JSON.parse(canonWasm.canon_normalize_json(JSON.stringify({ items: [
+const normalized = JSON.parse(optIn.canon_normalize_json(JSON.stringify({ items: [
   { namespace: "cusip", value: " 037833100 " },
   { namespace: "cusip", value: "037833101" },
 ] })));
 assert.equal(normalized.items[0].canonical, "037833100");
 assert.equal(normalized.items[1].valid, false);
 assert.equal(normalized.items[1].rejection, "check_digit");
-const canonLookup = JSON.parse(canonWasm.canon_lookup_json(JSON.stringify({ values: canonValues }), canonSnapshot));
+const canonLookup = JSON.parse(optIn.canon_lookup_json(JSON.stringify({ values: canonValues }), canonSnapshot));
 assert.deepEqual(canonLookup.summary, { total: 3, resolved: 2, unresolved: 1 });
 assert.deepEqual(canonLookup.unresolved.map(row => row.input), ["UNKNOWN99"]);
-assert.throws(() => canonWasm.canon_lookup_json('{"values":[]}', canonSnapshot), error => canonRefusal(error) === "empty_input");
-assert.throws(() => canonWasm.canon_lookup_json('{"values":["x"]}', "{}"), error => canonRefusal(error) === "invalid_snapshot");
+assert.throws(() => optIn.canon_lookup_json('{"values":[]}', canonSnapshot), error => canonRefusal(error) === "empty_input");
+assert.throws(() => optIn.canon_lookup_json('{"values":["x"]}', "{}"), error => canonRefusal(error) === "invalid_snapshot");
 const sidecarKeys = JSON.stringify({
   registry: canonLookup.registry,
   resolved: canonLookup.mappings.map(row => ({ namespace: "cusip", value: row.input, canonical_id: row.canonical_id, canonical_type: row.canonical_type })),
   unmatched: canonLookup.unresolved.map(row => ({ namespace: "cusip", value: row.input })),
 });
-const docDigest = "blake3:" + canonWasm.blake3_hex(bytes(canonCsv));
-const ordinalSidecar = canonWasm.canon_extract_sidecar_json(docDigest, "holdings-tape.v1", sidecarKeys);
+const docDigest = "blake3:" + optIn.blake3_hex(bytes(canonCsv));
+const ordinalSidecar = optIn.canon_extract_sidecar_json(docDigest, "holdings-tape.v1", sidecarKeys);
 assert.ok(!ordinalSidecar.includes("UNKNOWN99"));
 assert.ok([...JSON.parse(ordinalSidecar).resolved, ...JSON.parse(ordinalSidecar).unmatched].every(row => !("value" in row)));
 assert.equal(JSON.parse(ordinalSidecar).redaction.mode, "ordinal");
 assert.deepEqual(JSON.parse(ordinalSidecar).resolved.map(row => row.canonical_id), ["US0378331005", "US5949181045"]);
 const hmacKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
-const hmacSidecar = canonWasm.canon_extract_sidecar_json(docDigest, "holdings-tape.v1", sidecarKeys,
+const hmacSidecar = optIn.canon_extract_sidecar_json(docDigest, "holdings-tape.v1", sidecarKeys,
   JSON.stringify({ mode: "hmac", key_hex: hmacKey, key_id: "k1" }));
 assert.ok(!hmacSidecar.includes("UNKNOWN99") && !hmacSidecar.includes(hmacKey));
 assert.ok(JSON.parse(hmacSidecar).unmatched.every(row => row.token.length === 64 && !("value" in row)));
-assert.throws(() => canonWasm.canon_extract_sidecar_json("tape.csv", "t.v1", sidecarKeys),
+assert.throws(() => optIn.canon_extract_sidecar_json("tape.csv", "t.v1", sidecarKeys),
   error => canonRefusal(error) === "invalid_doc_digest");
 if (process.env.CANON_BIN) {
   const cwd = await mkdtemp(join(tmpdir(), "cmdrvl-canon-"));
@@ -449,7 +494,7 @@ if (process.env.CANON_BIN) {
     "--explicit", "--plain-json-values"], cwd);
   assert.equal(cli.status, 1, cli.stderr + cli.stdout);
   const cliReport = JSON.parse(cli.stdout);
-  const wasmReport = JSON.parse(canonWasm.canon_lookup_json(JSON.stringify({ values: canonValues }), nativeSnapshot));
+  const wasmReport = JSON.parse(optIn.canon_lookup_json(JSON.stringify({ values: canonValues }), nativeSnapshot));
   assert.deepEqual(wasmReport.summary, cliReport.summary);
   assert.deepEqual(wasmReport.mappings, cliReport.mappings);
   assert.deepEqual(wasmReport.unresolved, cliReport.unresolved);
@@ -460,7 +505,7 @@ if (process.env.CANON_BIN) {
   assert.equal(empty.status, 2, empty.stderr + empty.stdout);
   const emptyRefusal = JSON.parse(empty.stdout).refusal;
   assert.equal(emptyRefusal.code, "E_EMPTY_INPUT");
-  assert.throws(() => canonWasm.canon_lookup_json('{"values":[]}', nativeSnapshot),
+  assert.throws(() => optIn.canon_lookup_json('{"values":[]}', nativeSnapshot),
     error => JSON.parse(String(error)).refusal.message === emptyRefusal.message);
   console.log("[PASS] Canon WASM lookup matches the released CLI's snapshot export and lookup");
 }
@@ -487,6 +532,7 @@ for (const [directory, expectedTools] of [
   assert.equal(typeof browser.benchmark_evaluate_json === "function", expectedTools.includes("benchmark"));
   assert.equal(typeof browser.decoding_converge_json === "function", expectedTools.includes("decoding"));
   assert.equal(typeof browser.lock_create_json === "function", expectedTools.includes("lock"));
+  assert.equal(typeof browser.assess_evaluate_json === "function", expectedTools.includes("assess"));
   assert.equal(typeof browser.canon_lookup_json === "function", expectedTools.includes("canon"));
   assert.equal(build.features.includes("full"), directory === "pkg");
 }

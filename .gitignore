@@ -3,7 +3,7 @@
 /pkg-node
 /pkg-minimal
 /pkg-slim
-/pkg-canon
+/pkg-opt-in
 /dist
 /node_modules
 .DS_Store

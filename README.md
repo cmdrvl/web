@@ -14,7 +14,7 @@
 - **Self-verifying research, SEC notes, and memos:** Pair a static webpage or embedded evidence bundle with `@cmdrvl/web`'s verification functions so readers can check cited quotes, numeric scales, and `lock.v0` source hashes locally in their browser—even with Wi-Fi turned off.
 - **Confidential document redlining with zero server uploads:** Drop two private contracts, loan amendments, or filing drafts into a browser tab and immediately separate real numeric and clause changes from CSS/reformatting noise without sending a single byte to an API or LLM.
 - **Zero-IT-friction internal tools that run anywhere:** Host as plain static files on GitHub Pages, S3, Cloudflare Pages, Vercel, or localhost. Runs on locked-down corporate laptops, Desktop Safari, and iPhone Safari with no backend, no install, and no special server headers.
-- **Crowdsource your company brain without centralizing files *(roadmap)*:** With `profile` in the `@cmdrvl/web` bundles and `canon` as an opt-in build, and as `fingerprint` and `assess` finish wiring in, browser tools can capture canonical key mappings today, and structural document templates and business-rule outputs next, via explicit, opt-in metadata sidecars while raw files never leave the user's tab.
+- **Crowdsource your company brain without centralizing files *(roadmap)*:** With `profile` in the `@cmdrvl/web` bundles and `canon` and `assess` as opt-in builds, and as `fingerprint` finishes wiring in, browser tools can capture canonical key mappings and policy decisions today, and structural document templates next, via explicit, opt-in metadata sidecars while raw files never leave the user's tab.
 
 ---
 
@@ -136,6 +136,7 @@ All WASM functions use a coarse bytes-in / JSON-out protocol to minimize JS-WASM
 | `decoding_converge_json` | `(claimsBytes, policyBytes)` | Native `convergence.v0` report for `claim.v0` JSONL under a caller-supplied JSON policy. Claims sharing one known origin do not corroborate each other. |
 | `lock_create_json` | `(membersJson, optionsJson)` | Deterministic, self-hashed `lock.v0` JSON for the supplied members. |
 | `lock_verify_json` | `(lockJson, membersJson, optionsJson?)` | Native `lock verify --json` report: `VERIFY_OK` or `VERIFY_FAILED` with `MISSING`, `SIZE_MISMATCH`, `HASH_MISMATCH` or `EXTRA_MEMBER` failures, or a refusal. |
+| `assess_evaluate_json` | `(artifactsJson, policyBytes, policyPath?)` | Native `assess.v0` decision (`PROCEED`, `PROCEED_WITH_RISK`, `ESCALATE`, `BLOCK`) or refusal for an evidence bundle under a policy, byte-identical to `assess ... --json`. |
 | `canon_normalize_json` | `(requestJson)` | Checks and canonicalizes CIK, LEI, CUSIP, ISIN and ticker keys, and normalizes names. A failed check digit is reported, never repaired. |
 | `canon_lookup_json` | `(requestJson, snapshotJson)` | Exact lookup against a registry snapshot from `canon registry export --format lookup-snapshot`, with the CLI's mappings, unresolved rows and summary. |
 | `canon_extract_sidecar_json` | `(docDigest, fingerprintId, keysJson, redactionJson?)` | A `canon.key_observation_sidecar.v1`: which keys a document carried and what they resolved to, without the document. |
@@ -158,6 +159,15 @@ never depends on a clock. It also accepts `algorithm` (`sha256` default, or
 `blake3`), `dataset_id`, `as_of` and `note`. `lock_verify_json` accepts
 `{ "closed_set": true }` to report supplied files the lock does not declare.
 Creation refusals throw the native refusal JSON.
+
+Assess exists only in a build with the `assess` feature. Each artifact is
+`{ path, text, role? }`: `path` is its name in `epistemic_basis`, `text` its
+exact JSON, and `role` binds it like `--bind ROLE=PATH` (list positional
+artifacts first). `policyBytes` is the policy YAML; its SHA-256 is the policy
+hash. `policyPath` (default `policy.yaml`) names it in parse refusals.
+Refusals are returned as `assess.v0` reports, not thrown. The CLI's exit code
+follows the band: 0 for `PROCEED` and `PROCEED_WITH_RISK`, 1 `ESCALATE`, 3
+`BLOCK`, 2 refusal. Policy lookup by id and the witness ledger stay CLI-only.
 
 Canon functions exist only in a build with the `canon` feature. Canon lookup takes `{ "values": [...] }` or `{ "rows": [...], "column" }`.
 A sidecar's `docDigest` is `blake3:<hex>` or `sha256:<hex>` of the document
@@ -234,8 +244,8 @@ is permitted by the sandbox.
 
 | Status | Modules |
 |---|---|
-| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack, Coverage, Profile, Shape, RVL, Benchmark, Decoding, and Lock in the GitHub release bundles. Canon as an opt-in `canon` build feature. |
-| **In progress** | Verify tabular rules, client-side boundary scanning, Fingerprint template extraction, Assess policy bands, and npm-registry distribution. |
+| **Live today** | Grounding, redline, SHA-256, BLAKE3, Pack, Coverage, Profile, Shape, RVL, Benchmark, Decoding, and Lock in the GitHub release bundles. Canon and Assess as opt-in `canon` and `assess` build features. |
+| **In progress** | Verify tabular rules, client-side boundary scanning, Fingerprint template extraction, and npm-registry distribution. |
 
 ---
 
@@ -252,9 +262,9 @@ Native `cargo test` exercises the exact same core functions (`verify_ground_sing
 Hashing and `engine_info` are always available. Default features add
 `verify-ground` and `redline`. Add `pack`, `coverage`, or `profile` for those
 bindings, `benchmark`, `decoding` or `lock` for those engines, or `full` for all
-of those. `canon` is opt-in and not part of `full` or the release bundles,
-which it would push past their size budget: build it with
-`--features wasm,canon`, or add it to `full` for a custom bundle. `wasm` enables JavaScript
+of those. `canon` and `assess` are opt-in and not part of `full` or the release
+bundles, which each would push past their size budget: build them with
+`--features wasm,canon,assess`, or add them to `full` for a custom bundle. `wasm` enables JavaScript
 bindings independently. A hashing-only build uses `--no-default-features --features wasm`.
 Use `@cmdrvl/web/slim` for grounding, redline, hashing and Pack. Its WASM
 retains the 352 KiB gzipped budget. The default import and `/inline` include
@@ -282,7 +292,7 @@ Try 14 pure data and evidence tools offline in your browser at **[cmdrvl.com/too
 | **[fingerprint](https://github.com/cmdrvl/fingerprint)** | [cmdrvl.com/tools/fingerprint/](https://cmdrvl.com/tools/fingerprint/) | Browser walkthrough + Artifact prompt (`fingerprint` WASM in progress) |
 | **[canon](https://github.com/cmdrvl/canon)** | [cmdrvl.com/tools/canon/](https://cmdrvl.com/tools/canon/) | Opt-in `canon` build feature (`canon_normalize_json`, `canon_lookup_json`, `canon_extract_sidecar_json`); not in the release bundles |
 | **[benchmark](https://github.com/cmdrvl/benchmark)** | [cmdrvl.com/tools/benchmark/](https://cmdrvl.com/tools/benchmark/) | Available in the package (`benchmark_evaluate_json`) |
-| **[assess](https://github.com/cmdrvl/assess)** | [cmdrvl.com/tools/assess/](https://cmdrvl.com/tools/assess/) | Browser walkthrough + Artifact prompt (`assess` WASM in progress) |
+| **[assess](https://github.com/cmdrvl/assess)** | [cmdrvl.com/tools/assess/](https://cmdrvl.com/tools/assess/) | Opt-in `assess` build feature (`assess_evaluate_json`); not in the release bundles |
 | **[decoding](https://github.com/cmdrvl/decoding)** | [cmdrvl.com/tools/decoding/](https://cmdrvl.com/tools/decoding/) | Available in the package (`decoding_converge_json`) |
 
 Local OS and workstation boundary tools ([`veil`](https://cmdrvl.com/tools/veil/), [`airlock`](https://cmdrvl.com/tools/airlock/), [`vacuum`](https://cmdrvl.com/tools/vacuum/), and [`twinning`](https://cmdrvl.com/tools/twinning/)) stay native CLI tools — they have interactive browser simulators/guides on `cmdrvl.com/tools/`, not `@cmdrvl/web` WASM or Claude Artifact prompts.

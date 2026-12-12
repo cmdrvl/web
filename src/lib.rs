@@ -12,6 +12,8 @@ use verify_engine::grounding::{self, GroundingDocument};
 #[cfg(feature = "verify-ground")]
 use {serde::Deserialize, std::collections::BTreeMap};
 
+#[cfg(feature = "assess")]
+pub mod assess_api;
 #[cfg(feature = "benchmark")]
 pub mod benchmark_api;
 #[cfg(feature = "canon")]
@@ -189,6 +191,8 @@ pub fn engine_info_core() -> String {
         "decoding",
         #[cfg(feature = "lock")]
         "lock",
+        #[cfg(feature = "assess")]
+        "assess",
         #[cfg(feature = "canon")]
         "canon",
         "sha256",
@@ -214,6 +218,8 @@ pub fn engine_info_core() -> String {
         "decoding",
         #[cfg(feature = "lock")]
         "lock",
+        #[cfg(feature = "assess")]
+        "assess",
         #[cfg(feature = "canon")]
         "canon",
         #[cfg(feature = "full")]

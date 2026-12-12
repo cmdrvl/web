@@ -15,6 +15,7 @@ name = "cmdrvl_web"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+assess = { git = "https://github.com/cmdrvl/assess", rev = "495ccf56422405c235bfc7e5176344efa41d122e", default-features = false, optional = true }
 base64 = "0.22"
 benchmark = { git = "https://github.com/cmdrvl/benchmark", rev = "ca75e99d5d4538546ab41b5aa4db2d6f57439295", default-features = false, optional = true }
 blake3 = "1"
@@ -49,6 +50,7 @@ benchmark = ["dep:benchmark"]
 decoding = ["dep:decoding"]
 lock = ["dep:lock"]
 canon = ["dep:canon-core"]
+assess = ["dep:assess"]
 full = ["core-hash", "verify-ground", "redline", "pack", "coverage", "profile", "tabular-diff", "benchmark", "decoding", "lock"]
 wasm = ["dep:wasm-bindgen", "dep:console_error_panic_hook"]
 
