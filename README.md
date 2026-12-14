@@ -50,7 +50,7 @@ Both run the same Rust engines. Choose based on where your files live and who is
 Install the typed ESM package from the GitHub release.
 
 ```bash
-npm install https://github.com/cmdrvl/web/releases/download/v0.5.0/cmdrvl-web-0.5.0.tgz
+npm install https://github.com/cmdrvl/web/releases/download/v0.5.1/cmdrvl-web-0.5.1.tgz
 ```
 
 ```js
@@ -105,6 +105,63 @@ const diff = JSON.parse(redline_compare(oldBytes, newBytes, "whitespace", true))
 console.log(diff.outcome); // "CHANGES_FOUND"
 console.log(diff.summary.semantic_hunks); // >= 1 (separates numeric/text edits from formatting noise)
 ```
+
+---
+
+## Grounding: claims, sources and locks
+
+`verify_ground_json` and `verify_ground_multi_json` read the same claims as the
+`verify ground` CLI. The machine-readable form is
+[`verify.claims.v1.schema.json`](https://github.com/cmdrvl/verify/blob/b2b2630e0a372bf2d339e72a98f8e998acaae1a3/schemas/verify.claims.v1.schema.json),
+at the `verify` commit this release is built from.
+
+### Claims (`claimsJsonl`)
+
+One JSON object per line. Blank lines are ignored.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `claim_id` | yes | Names the claim in the report. Unique within the call. |
+| `source` | yes | The `sourceName` argument, or the `name` of a `sourcesJson` entry. |
+| `quote` | yes | Text the document shows, as whole words and whole numbers. Without `byte_span` it must occur exactly once. |
+| `byte_span` | no | `{ "start": N, "end": M }`, a half-open range of **bytes** in the source. These are not JavaScript string indices, which differ after any non-ASCII character. |
+| `value` | with `scale` | The claimed number, as a JSON number (not a string). A numeric quote must hold exactly one number. |
+| `scale` | with `value` | `units`, `thousands`, `millions`, `billions`, `trillions`, `percent` or `bps`, or an alias listed in the schema. |
+| `unit` | no | Only with `value` and `scale`: for example `USD`, `$` or `percent`. The document must state it on the number; a bare `$` does not establish `USD`. |
+| `sign_convention` | no | `strict` (default) or `accounting_parens`, which reads `(12)` as -12. Quote both parentheses. |
+| `allow_spaced_minus` | no | `true` accepts a minus sign separated from its number by a space. |
+
+### Sources and locks
+
+`sourcesJson` is an array. Each entry needs `name`, `path`, and one of `text`
+or `bytes_base64`:
+
+```json
+[{ "name": "q3", "path": "q3.txt", "text": "Cash totaled US$41.2 million." }]
+```
+
+`lockJson` is optional here (the CLI requires a lock). Its members are matched
+to a source by `path` (or its file name), not by `name`:
+`{ "version": "lock.v0", "members": [{ "path": "q3.txt", "bytes_hash": "sha256:..." }] }`.
+
+### Failed claims and thrown errors
+
+A claim the document does not support is a report with `outcome: "FAIL"`. A
+problem with the call **throws a string and produces no report**, so no claim in
+the batch is judged: invalid or empty claims, a repeated `claim_id`, an unknown
+`source`, a quote that occurs more than once without `byte_span`, a `byte_span`
+outside the document, a lock that does not cover a source, or bytes that differ
+from the lock.
+
+### CSV sources
+
+Sources are read as text, not parsed as CSV. In `revenue,1200,3400` the comma
+reads as a digit separator, so neither `1200` nor `3400` can be grounded, even
+with `byte_span`; the claim fails with `E_QUOTE_NOT_FOUND`. Numbers separated by
+a comma and a space, by tabs, or written as quoted cells (`"1,200","3,400"`) are
+read separately. A `PASS` against a reformatted copy shows that the number is in
+the copy, not in the original file: keep both files and record how one was made
+from the other.
 
 ---
 

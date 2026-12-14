@@ -266,6 +266,19 @@ pub fn blake3_hex(bytes: &[u8]) -> String {
     blake3_hex_core(bytes)
 }
 
+/// Check claims against one source document. Returns `verify.report.v1` JSON.
+///
+/// `claims_jsonl` holds one JSON object per line. Required: `claim_id` (unique),
+/// `source` (equal to `source_name`) and `quote`. Optional: `byte_span`
+/// (`{"start":N,"end":M}`, byte offsets), `value` with `scale` (`units`,
+/// `thousands`, `millions`, `billions`, `trillions`, `percent`, `bps`), `unit`,
+/// `sign_convention` (`strict` or `accounting_parens`), `allow_spaced_minus`.
+///
+/// An unsupported claim is `outcome: "FAIL"`. A bad call (such as an ambiguous
+/// quote or lock drift) throws a string and judges no claim.
+///
+/// Sources are read as text, not CSV: `1200,3400` reads as one number.
+/// Full field reference: the README section "Grounding: claims, sources and locks".
 #[cfg(all(feature = "wasm", feature = "verify-ground"))]
 #[wasm_bindgen]
 pub fn verify_ground_json(
@@ -285,6 +298,11 @@ pub fn verify_ground_json(
     .map_err(|e| JsValue::from_str(&e))
 }
 
+/// Check claims against several named source documents. Returns `verify.report.v1` JSON.
+///
+/// `sources_json` is an array of `{ "name", "path", "text" | "bytes_base64" }`.
+/// A claim's `source` is an entry's `name`; `lock_json` members match its `path`.
+/// Claim fields and error behaviour are those of `verify_ground_json`.
 #[cfg(all(feature = "wasm", feature = "verify-ground"))]
 #[wasm_bindgen]
 pub fn verify_ground_multi_json(
